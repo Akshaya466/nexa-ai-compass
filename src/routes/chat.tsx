@@ -45,35 +45,41 @@ function RichText({ text }: { text: string }) {
   return (
     <div className="space-y-3 text-sm leading-relaxed text-foreground/85">
       {blocks.map((block, bi) => {
-        const lines = block.split("\n");
-        if (lines.every((l) => l.trim().startsWith("- "))) {
-          return (
-            <ul key={bi} className="space-y-1.5 pl-1">
-              {lines.map((l, li) => (
-                <li key={li} className="flex gap-2">
-                  <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-primary" />
-                  <span className="min-w-0">{inline(l.replace(/^\s*-\s*/, ""))}</span>
-                </li>
-              ))}
-            </ul>
-          );
-        }
-        if (lines.every((l) => /^\d+\.\s/.test(l.trim()))) {
-          return (
-            <ol key={bi} className="space-y-1.5">
-              {lines.map((l, li) => (
-                <li key={li} className="flex gap-2">
-                  <span className="shrink-0 font-display text-xs text-primary">{li + 1}</span>
-                  <span className="min-w-0">{inline(l.replace(/^\s*\d+\.\s*/, ""))}</span>
-                </li>
-              ))}
-            </ol>
-          );
-        }
+        const lines = block.split("\n").filter((l) => l.trim().length > 0);
         return (
-          <p key={bi} className="whitespace-pre-line">
-            {inline(block)}
-          </p>
+          <div key={bi} className="space-y-1.5">
+            {lines.map((line, li) => {
+              const trimmed = line.trim();
+              if (trimmed.startsWith("- ")) {
+                return (
+                  <div key={li} className="flex gap-2">
+                    <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-primary" />
+                    <span className="min-w-0">{inline(trimmed.slice(2))}</span>
+                  </div>
+                );
+              }
+              const ordered = /^(\d+)\.\s+(.*)$/.exec(trimmed);
+              if (ordered) {
+                return (
+                  <div key={li} className="flex gap-2">
+                    <span className="shrink-0 font-display text-xs text-primary">
+                      {ordered[1]}
+                    </span>
+                    <span className="min-w-0">{inline(ordered[2] ?? "")}</span>
+                  </div>
+                );
+              }
+              const heading = /^\*\*(.+)\*\*$/.exec(trimmed);
+              if (heading) {
+                return (
+                  <p key={li} className="pt-1 font-display text-sm font-semibold text-foreground">
+                    {heading[1]}
+                  </p>
+                );
+              }
+              return <p key={li}>{inline(trimmed)}</p>;
+            })}
+          </div>
         );
       })}
     </div>
