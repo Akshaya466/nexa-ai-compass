@@ -33,13 +33,15 @@ function RoutinePage() {
   const done = tasks.filter((t) => t.done).length;
 
   const groups = useMemo(() => {
-    const buckets: Record<string, typeof tasks> = { Morning: [], Afternoon: [], Evening: [] };
-    tasks.forEach((task) => {
-      const hour = Number(task.time.slice(0, 2));
-      const key = hour < 12 ? "Morning" : hour < 17 ? "Afternoon" : "Evening";
-      buckets[key].push(task);
-    });
-    return buckets;
+    const bucketOf = (time: string) => {
+      const hour = Number(time.slice(0, 2));
+      return hour < 12 ? "Morning" : hour < 17 ? "Afternoon" : "Evening";
+    };
+    return {
+      Morning: tasks.filter((t) => bucketOf(t.time) === "Morning"),
+      Afternoon: tasks.filter((t) => bucketOf(t.time) === "Afternoon"),
+      Evening: tasks.filter((t) => bucketOf(t.time) === "Evening"),
+    };
   }, [tasks]);
 
   const toggle = (id: string) =>
