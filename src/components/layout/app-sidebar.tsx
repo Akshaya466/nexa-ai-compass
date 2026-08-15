@@ -4,6 +4,7 @@ import {
   Briefcase,
   CalendarCheck,
   FolderKanban,
+  FolderOpen,
   GraduationCap,
   LayoutDashboard,
   Settings,
@@ -33,6 +34,7 @@ const nav = [
   { title: "Projects", url: "/projects", icon: FolderKanban },
   { title: "Internships", url: "/internships", icon: Briefcase },
   { title: "Trending", url: "/trending", icon: TrendingUp },
+  { title: "Files", url: "/files", icon: FolderOpen },
 ] as const;
 
 export function AppSidebar() {
