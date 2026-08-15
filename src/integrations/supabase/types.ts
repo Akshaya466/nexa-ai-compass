@@ -14,7 +14,246 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      courses: {
+        Row: {
+          created_at: string
+          hours_spent: number
+          id: string
+          next_lesson: string | null
+          platform: string | null
+          progress: number
+          tags: string[]
+          title: string
+          topic: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          hours_spent?: number
+          id?: string
+          next_lesson?: string | null
+          platform?: string | null
+          progress?: number
+          tags?: string[]
+          title: string
+          topic?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          hours_spent?: number
+          id?: string
+          next_lesson?: string | null
+          platform?: string | null
+          progress?: number
+          tags?: string[]
+          title?: string
+          topic?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      internships: {
+        Row: {
+          apply_url: string | null
+          company: string
+          created_at: string
+          deadline: string | null
+          id: string
+          location: string | null
+          match_score: number
+          mode: string | null
+          role: string
+          skills: string[]
+          status: Database["public"]["Enums"]["internship_status"]
+          stipend: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          apply_url?: string | null
+          company: string
+          created_at?: string
+          deadline?: string | null
+          id?: string
+          location?: string | null
+          match_score?: number
+          mode?: string | null
+          role: string
+          skills?: string[]
+          status?: Database["public"]["Enums"]["internship_status"]
+          stipend?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          apply_url?: string | null
+          company?: string
+          created_at?: string
+          deadline?: string | null
+          id?: string
+          location?: string | null
+          match_score?: number
+          mode?: string | null
+          role?: string
+          skills?: string[]
+          status?: Database["public"]["Enums"]["internship_status"]
+          stipend?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          branch: string | null
+          created_at: string
+          focus_hours: number
+          id: string
+          name: string
+          streak: number
+          updated_at: string
+          year: string | null
+        }
+        Insert: {
+          branch?: string | null
+          created_at?: string
+          focus_hours?: number
+          id: string
+          name?: string
+          streak?: number
+          updated_at?: string
+          year?: string | null
+        }
+        Update: {
+          branch?: string | null
+          created_at?: string
+          focus_hours?: number
+          id?: string
+          name?: string
+          streak?: number
+          updated_at?: string
+          year?: string | null
+        }
+        Relationships: []
+      }
+      projects: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          next_step: string | null
+          progress: number
+          repo_url: string | null
+          stack: string[]
+          status: Database["public"]["Enums"]["project_status"]
+          summary: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          next_step?: string | null
+          progress?: number
+          repo_url?: string | null
+          stack?: string[]
+          status?: Database["public"]["Enums"]["project_status"]
+          summary?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          next_step?: string | null
+          progress?: number
+          repo_url?: string | null
+          stack?: string[]
+          status?: Database["public"]["Enums"]["project_status"]
+          summary?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      routine_tasks: {
+        Row: {
+          bucket: Database["public"]["Enums"]["routine_bucket"]
+          created_at: string
+          done: boolean
+          id: string
+          note: string | null
+          position: number
+          time_label: string | null
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          bucket?: Database["public"]["Enums"]["routine_bucket"]
+          created_at?: string
+          done?: boolean
+          id?: string
+          note?: string | null
+          position?: number
+          time_label?: string | null
+          title: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          bucket?: Database["public"]["Enums"]["routine_bucket"]
+          created_at?: string
+          done?: boolean
+          id?: string
+          note?: string | null
+          position?: number
+          time_label?: string | null
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      trends: {
+        Row: {
+          blurb: string | null
+          created_at: string
+          id: string
+          momentum: Database["public"]["Enums"]["trend_momentum"]
+          tags: string[]
+          topic: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          blurb?: string | null
+          created_at?: string
+          id?: string
+          momentum?: Database["public"]["Enums"]["trend_momentum"]
+          tags?: string[]
+          topic: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          blurb?: string | null
+          created_at?: string
+          id?: string
+          momentum?: Database["public"]["Enums"]["trend_momentum"]
+          tags?: string[]
+          topic?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
@@ -23,7 +262,10 @@ export type Database = {
       [_ in never]: never
     }
     Enums: {
-      [_ in never]: never
+      internship_status: "New" | "Applied" | "Shortlisted"
+      project_status: "Planning" | "Building" | "Review" | "Shipped"
+      routine_bucket: "morning" | "afternoon" | "evening"
+      trend_momentum: "Hot" | "Rising" | "Steady"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +392,11 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      internship_status: ["New", "Applied", "Shortlisted"],
+      project_status: ["Planning", "Building", "Review", "Shipped"],
+      routine_bucket: ["morning", "afternoon", "evening"],
+      trend_momentum: ["Hot", "Rising", "Steady"],
+    },
   },
 } as const
