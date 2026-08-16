@@ -112,7 +112,7 @@ function ProjectsPage() {
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["projects"] });
 
   const saveMutation = useMutation({
-    mutationFn: (payload: { id?: string; input: ProjectInput }) =>
+    mutationFn: (payload: { id: string | undefined; input: ProjectInput }) =>
       payload.id ? updateProject(payload.id, payload.input) : createProject(payload.input),
     onSuccess: (_d, vars) => {
       invalidate();
