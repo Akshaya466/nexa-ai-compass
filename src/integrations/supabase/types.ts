@@ -143,40 +143,49 @@ export type Database = {
       projects: {
         Row: {
           created_at: string
+          description: string | null
+          figma_url: string | null
+          github_url: string | null
           id: string
+          live_url: string | null
           name: string
           next_step: string | null
+          notes: string | null
           progress: number
-          repo_url: string | null
-          stack: string[]
           status: Database["public"]["Enums"]["project_status"]
-          summary: string | null
+          tech_stack: string[]
           updated_at: string
           user_id: string
         }
         Insert: {
           created_at?: string
+          description?: string | null
+          figma_url?: string | null
+          github_url?: string | null
           id?: string
+          live_url?: string | null
           name: string
           next_step?: string | null
+          notes?: string | null
           progress?: number
-          repo_url?: string | null
-          stack?: string[]
           status?: Database["public"]["Enums"]["project_status"]
-          summary?: string | null
+          tech_stack?: string[]
           updated_at?: string
           user_id: string
         }
         Update: {
           created_at?: string
+          description?: string | null
+          figma_url?: string | null
+          github_url?: string | null
           id?: string
+          live_url?: string | null
           name?: string
           next_step?: string | null
+          notes?: string | null
           progress?: number
-          repo_url?: string | null
-          stack?: string[]
           status?: Database["public"]["Enums"]["project_status"]
-          summary?: string | null
+          tech_stack?: string[]
           updated_at?: string
           user_id?: string
         }
