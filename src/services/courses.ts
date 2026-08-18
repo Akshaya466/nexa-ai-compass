@@ -86,7 +86,7 @@ export async function createCourse(input: CourseInput): Promise<CourseRow> {
   const payload = normalizeCourse(input);
   const { data, error } = await supabase
     .from("courses")
-    .insert({ ...(toColumns(payload) as never), user_id })
+    .insert({ ...toColumns(payload), user_id } as never)
     .select("*")
     .single();
   if (error) throw new Error(error.message);
