@@ -16,42 +16,60 @@ export type Database = {
     Tables: {
       courses: {
         Row: {
+          category: string | null
+          completed_at: string | null
           created_at: string
           hours_spent: number
           id: string
           next_lesson: string | null
+          notes: string | null
           platform: string | null
           progress: number
+          start_date: string | null
+          status: Database["public"]["Enums"]["course_status"]
           tags: string[]
           title: string
           topic: string | null
           updated_at: string
+          url: string | null
           user_id: string
         }
         Insert: {
+          category?: string | null
+          completed_at?: string | null
           created_at?: string
           hours_spent?: number
           id?: string
           next_lesson?: string | null
+          notes?: string | null
           platform?: string | null
           progress?: number
+          start_date?: string | null
+          status?: Database["public"]["Enums"]["course_status"]
           tags?: string[]
           title: string
           topic?: string | null
           updated_at?: string
+          url?: string | null
           user_id: string
         }
         Update: {
+          category?: string | null
+          completed_at?: string | null
           created_at?: string
           hours_spent?: number
           id?: string
           next_lesson?: string | null
+          notes?: string | null
           platform?: string | null
           progress?: number
+          start_date?: string | null
+          status?: Database["public"]["Enums"]["course_status"]
           tags?: string[]
           title?: string
           topic?: string | null
           updated_at?: string
+          url?: string | null
           user_id?: string
         }
         Relationships: []
@@ -271,6 +289,7 @@ export type Database = {
       [_ in never]: never
     }
     Enums: {
+      course_status: "Not Started" | "In Progress" | "Completed"
       internship_status: "New" | "Applied" | "Shortlisted"
       project_status: "Planning" | "Building" | "Review" | "Shipped"
       routine_bucket: "morning" | "afternoon" | "evening"
@@ -402,6 +421,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      course_status: ["Not Started", "In Progress", "Completed"],
       internship_status: ["New", "Applied", "Shortlisted"],
       project_status: ["Planning", "Building", "Review", "Shipped"],
       routine_bucket: ["morning", "afternoon", "evening"],
