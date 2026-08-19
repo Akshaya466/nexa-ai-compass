@@ -215,8 +215,8 @@ export type Database = {
           actual_start_time: string | null
           bucket: Database["public"]["Enums"]["routine_bucket"]
           category: string | null
+          completed: boolean
           created_at: string
-          done: boolean
           end_time: string | null
           id: string
           note: string | null
@@ -234,8 +234,8 @@ export type Database = {
           actual_start_time?: string | null
           bucket?: Database["public"]["Enums"]["routine_bucket"]
           category?: string | null
+          completed?: boolean
           created_at?: string
-          done?: boolean
           end_time?: string | null
           id?: string
           note?: string | null
@@ -253,8 +253,8 @@ export type Database = {
           actual_start_time?: string | null
           bucket?: Database["public"]["Enums"]["routine_bucket"]
           category?: string | null
+          completed?: boolean
           created_at?: string
-          done?: boolean
           end_time?: string | null
           id?: string
           note?: string | null
