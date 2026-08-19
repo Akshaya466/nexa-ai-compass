@@ -211,38 +211,59 @@ export type Database = {
       }
       routine_tasks: {
         Row: {
+          actual_end_time: string | null
+          actual_start_time: string | null
           bucket: Database["public"]["Enums"]["routine_bucket"]
+          category: string | null
           created_at: string
           done: boolean
+          end_time: string | null
           id: string
           note: string | null
           position: number
+          priority: Database["public"]["Enums"]["task_priority"]
+          start_time: string | null
+          task_date: string
+          task_name: string
           time_label: string | null
-          title: string
           updated_at: string
           user_id: string
         }
         Insert: {
+          actual_end_time?: string | null
+          actual_start_time?: string | null
           bucket?: Database["public"]["Enums"]["routine_bucket"]
+          category?: string | null
           created_at?: string
           done?: boolean
+          end_time?: string | null
           id?: string
           note?: string | null
           position?: number
+          priority?: Database["public"]["Enums"]["task_priority"]
+          start_time?: string | null
+          task_date?: string
+          task_name: string
           time_label?: string | null
-          title: string
           updated_at?: string
           user_id: string
         }
         Update: {
+          actual_end_time?: string | null
+          actual_start_time?: string | null
           bucket?: Database["public"]["Enums"]["routine_bucket"]
+          category?: string | null
           created_at?: string
           done?: boolean
+          end_time?: string | null
           id?: string
           note?: string | null
           position?: number
+          priority?: Database["public"]["Enums"]["task_priority"]
+          start_time?: string | null
+          task_date?: string
+          task_name?: string
           time_label?: string | null
-          title?: string
           updated_at?: string
           user_id?: string
         }
@@ -293,6 +314,7 @@ export type Database = {
       internship_status: "New" | "Applied" | "Shortlisted"
       project_status: "Planning" | "Building" | "Review" | "Shipped"
       routine_bucket: "morning" | "afternoon" | "evening"
+      task_priority: "Low" | "Medium" | "High"
       trend_momentum: "Hot" | "Rising" | "Steady"
     }
     CompositeTypes: {
@@ -425,6 +447,7 @@ export const Constants = {
       internship_status: ["New", "Applied", "Shortlisted"],
       project_status: ["Planning", "Building", "Review", "Shipped"],
       routine_bucket: ["morning", "afternoon", "evening"],
+      task_priority: ["Low", "Medium", "High"],
       trend_momentum: ["Hot", "Rising", "Steady"],
     },
   },
