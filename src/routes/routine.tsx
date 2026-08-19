@@ -425,7 +425,6 @@ function RoutinePage() {
               {editing ? "Save changes" : "Add task"}
             </Button>
           </DialogFooter>
-        </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
