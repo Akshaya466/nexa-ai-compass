@@ -1,0 +1,1 @@
+ALTER TABLE public.routine_tasks RENAME COLUMN done TO completed;
