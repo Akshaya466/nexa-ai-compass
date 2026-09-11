@@ -1,12 +1,21 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
-import { ArrowUp, Bot, Square, User } from "lucide-react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { ArrowUp, Bot, Loader2, Square, User } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
+import { Panel } from "@/components/nexa/primitives";
 import { Button } from "@/components/ui/button";
 import { getSuggestedPrompts } from "@/services/nexa";
-import { greeting, sendMessage, type ChatMessage } from "@/services/chat";
+import {
+  greetingContent,
+  listChatMessages,
+  sendChatMessage,
+  type ChatMessage,
+} from "@/services/chat";
 import { cn } from "@/lib/utils";
+
 
 export const Route = createFileRoute("/chat")({
   head: () => ({
@@ -86,44 +95,112 @@ function RichText({ text }: { text: string }) {
   );
 }
 
+const GREETING: ChatMessage = {
+  id: "greeting",
+  role: "assistant",
+  content: greetingContent,
+  createdAt: 0,
+};
+
 function ChatPage() {
-  const [messages, setMessages] = useState<ChatMessage[]>([greeting]);
   const [input, setInput] = useState("");
-  const [pending, setPending] = useState(false);
+  const [optimistic, setOptimistic] = useState<ChatMessage | null>(null);
+  const [sendError, setSendError] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  const queryClient = useQueryClient();
+
+  const loadMessages = useServerFn(listChatMessages);
+  const send = useServerFn(sendChatMessage);
+
+  const historyQuery = useQuery({
+    queryKey: ["chat-messages"],
+    queryFn: () => loadMessages(),
+  });
+
+  const authError = /unauthorized/i.test((historyQuery.error as Error | null)?.message ?? "");
+
+  const sendMutation = useMutation({
+    mutationFn: (content: string) => send({ data: { content } }),
+    onSuccess: async () => {
+      setOptimistic(null);
+      await queryClient.invalidateQueries({ queryKey: ["chat-messages"] });
+    },
+    onError: (error: Error) => {
+      setOptimistic(null);
+      setSendError(error.message || "The AI request failed. Please try again.");
+    },
+  });
+
+  const messages = useMemo(() => {
+    const stored = historyQuery.data ?? [];
+    const base = stored.length > 0 ? stored : [GREETING];
+    return optimistic ? [...base, optimistic] : base;
+  }, [historyQuery.data, optimistic]);
+
+  const pending = sendMutation.isPending;
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages, pending]);
 
-  const submit = async (raw: string) => {
+  const submit = (raw: string) => {
     const text = raw.trim();
     if (!text || pending) return;
     setInput("");
-    setMessages((prev) => [
-      ...prev,
-      { id: `u-${Date.now()}`, role: "user", content: text, createdAt: Date.now() },
-    ]);
-    setPending(true);
-    const reply = await sendMessage(text);
-    setMessages((prev) => [
-      ...prev,
-      { id: `a-${Date.now()}`, role: "assistant", content: reply, createdAt: Date.now() },
-    ]);
-    setPending(false);
+    setSendError(null);
+    setOptimistic({ id: `u-${Date.now()}`, role: "user", content: text, createdAt: Date.now() });
+    sendMutation.mutate(text);
   };
+
+  if (historyQuery.isError) {
+    return (
+      <div className="flex flex-col gap-5">
+        <PageHeader eyebrow="AI Chat" title="Ask Nexa" description="Your personal student assistant." />
+        <Panel
+          title={authError ? "Sign in to chat" : "Can't load your conversation"}
+          hint="Something needs your attention"
+        >
+          <p className="text-sm text-muted-foreground">
+            {authError
+              ? "Your chats are saved to your account, so sign in to continue."
+              : (historyQuery.error as Error).message}
+          </p>
+          <div className="mt-4 flex gap-2">
+            {authError ? (
+              <Button asChild>
+                <Link to="/auth">Sign in</Link>
+              </Button>
+            ) : (
+              <Button onClick={() => historyQuery.refetch()}>Try again</Button>
+            )}
+          </div>
+        </Panel>
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-[calc(100svh-7rem)] flex-col gap-5">
       <PageHeader
         eyebrow="AI Chat"
         title="Ask Nexa"
-        description="Mock responses for now — the same interface will talk to a live model later."
+        description="Your conversation is saved to your account and continues where you left off."
+
       />
 
       <div className="panel flex min-h-0 flex-1 flex-col overflow-hidden">
         <div className="scrollbar-slim flex-1 space-y-6 overflow-y-auto p-4 sm:p-6">
-          {messages.map((m) => (
+          {historyQuery.isLoading && (
+            <div className="flex items-center gap-3">
+              <div className="grid size-8 shrink-0 place-items-center rounded-lg border border-primary/25 bg-primary/10 text-primary">
+                <Loader2 className="size-4 animate-spin" />
+              </div>
+              <span className="text-sm text-muted-foreground">Loading your conversation…</span>
+            </div>
+          )}
+          {!historyQuery.isLoading &&
+            messages.map((m) => (
+
             <div
               key={m.id}
               className={cn(
@@ -156,11 +233,23 @@ function ChatPage() {
           {pending && (
             <div className="flex items-center gap-3">
               <div className="grid size-8 shrink-0 place-items-center rounded-lg border border-primary/25 bg-primary/10 text-primary">
-                <Bot className="size-4" />
+                <Loader2 className="size-4 animate-spin" />
               </div>
               <span className="animate-pulse text-sm text-muted-foreground">Nexa is thinking…</span>
             </div>
           )}
+
+          {sendError && (
+            <div className="flex gap-3">
+              <div className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg border border-destructive/30 bg-destructive/10 text-destructive">
+                <Bot className="size-4" />
+              </div>
+              <div className="min-w-0 rounded-2xl border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-sm text-destructive">
+                {sendError}
+              </div>
+            </div>
+          )}
+
           <div ref={endRef} />
         </div>
 

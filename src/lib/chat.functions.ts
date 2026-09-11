@@ -1,0 +1,112 @@
+import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { z } from "zod";
+
+export type ChatRole = "user" | "assistant";
+
+export type ChatMessage = {
+  id: string;
+  role: ChatRole;
+  content: string;
+  createdAt: number;
+};
+
+const SYSTEM_PROMPT = `You are Nexa, a personal AI assistant for an engineering student.
+Be concise, warm and practical. Use short markdown: **bold** headings, "- " bullets and numbered lists.
+You do not have access to the student's saved projects, courses or routine data yet — if asked, say so briefly and still give useful general help.`;
+
+const HISTORY_LIMIT = 30;
+
+type Row = { id: string; role: string; content: string; created_at: string };
+
+const toMessage = (row: Row): ChatMessage => ({
+  id: row.id,
+  role: row.role === "user" ? "user" : "assistant",
+  content: row.content,
+  createdAt: new Date(row.created_at).getTime(),
+});
+
+export const listChatMessages = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data, error } = await context.supabase
+      .from("chat_messages")
+      .select("id, role, content, created_at")
+      .eq("user_id", context.userId)
+      .order("created_at", { ascending: true })
+      .limit(200);
+
+    if (error) throw new Error(error.message);
+    return (data ?? []).map((row) => toMessage(row as Row));
+  });
+
+export const sendChatMessage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ content: z.string().trim().min(1).max(4000) }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const apiKey = process.env["LOVABLE_API_KEY"];
+    if (!apiKey) throw new Error("AI is not configured yet. Please try again later.");
+
+    const { streamText } = await import("ai");
+    const { createLovableResponsesProvider } = await import("@/lib/ai-gateway.server");
+
+    const { data: historyRows, error: historyError } = await context.supabase
+      .from("chat_messages")
+      .select("id, role, content, created_at")
+      .eq("user_id", context.userId)
+      .order("created_at", { ascending: false })
+      .limit(HISTORY_LIMIT);
+    if (historyError) throw new Error(historyError.message);
+
+    const history = (historyRows ?? [])
+      .map((row) => toMessage(row as Row))
+      .reverse()
+      .map((m) => ({ role: m.role, content: m.content }));
+
+    const { data: userRow, error: userError } = await context.supabase
+      .from("chat_messages")
+      .insert({ user_id: context.userId, role: "user", content: data.content })
+      .select("id, role, content, created_at")
+      .single();
+    if (userError) throw new Error(userError.message);
+
+    const provider = createLovableResponsesProvider(apiKey);
+
+    let text = "";
+    try {
+      const result = streamText({
+        model: provider.responses("openai/gpt-6-astra"),
+        system: SYSTEM_PROMPT,
+        messages: [...history, { role: "user" as const, content: data.content }],
+        providerOptions: {
+          openai: {
+            forceReasoning: true,
+            reasoningEffort: "low",
+            reasoningSummary: "auto",
+            store: false,
+            include: ["reasoning.encrypted_content"],
+          },
+        },
+      });
+      text = (await result.text).trim();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "AI request failed";
+      throw new Error(message);
+    }
+
+    if (!text) text = "I couldn't produce an answer for that. Could you rephrase it?";
+
+    const { data: assistantRow, error: assistantError } = await context.supabase
+      .from("chat_messages")
+      .insert({ user_id: context.userId, role: "assistant", content: text })
+      .select("id, role, content, created_at")
+      .single();
+    if (assistantError) throw new Error(assistantError.message);
+
+    return {
+      user: toMessage(userRow as Row),
+      assistant: toMessage(assistantRow as Row),
+    };
+  });
