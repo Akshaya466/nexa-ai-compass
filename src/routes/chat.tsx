@@ -95,39 +95,97 @@ function RichText({ text }: { text: string }) {
   );
 }
 
+const GREETING: ChatMessage = {
+  id: "greeting",
+  role: "assistant",
+  content: greetingContent,
+  createdAt: 0,
+};
+
 function ChatPage() {
-  const [messages, setMessages] = useState<ChatMessage[]>([greeting]);
   const [input, setInput] = useState("");
-  const [pending, setPending] = useState(false);
+  const [optimistic, setOptimistic] = useState<ChatMessage | null>(null);
+  const [sendError, setSendError] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  const queryClient = useQueryClient();
+
+  const loadMessages = useServerFn(listChatMessages);
+  const send = useServerFn(sendChatMessage);
+
+  const historyQuery = useQuery({
+    queryKey: ["chat-messages"],
+    queryFn: () => loadMessages(),
+  });
+
+  const authError = /unauthorized/i.test((historyQuery.error as Error | null)?.message ?? "");
+
+  const sendMutation = useMutation({
+    mutationFn: (content: string) => send({ data: { content } }),
+    onSuccess: async () => {
+      setOptimistic(null);
+      await queryClient.invalidateQueries({ queryKey: ["chat-messages"] });
+    },
+    onError: (error: Error) => {
+      setOptimistic(null);
+      setSendError(error.message || "The AI request failed. Please try again.");
+    },
+  });
+
+  const messages = useMemo(() => {
+    const stored = historyQuery.data ?? [];
+    const base = stored.length > 0 ? stored : [GREETING];
+    return optimistic ? [...base, optimistic] : base;
+  }, [historyQuery.data, optimistic]);
+
+  const pending = sendMutation.isPending;
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages, pending]);
 
-  const submit = async (raw: string) => {
+  const submit = (raw: string) => {
     const text = raw.trim();
     if (!text || pending) return;
     setInput("");
-    setMessages((prev) => [
-      ...prev,
-      { id: `u-${Date.now()}`, role: "user", content: text, createdAt: Date.now() },
-    ]);
-    setPending(true);
-    const reply = await sendMessage(text);
-    setMessages((prev) => [
-      ...prev,
-      { id: `a-${Date.now()}`, role: "assistant", content: reply, createdAt: Date.now() },
-    ]);
-    setPending(false);
+    setSendError(null);
+    setOptimistic({ id: `u-${Date.now()}`, role: "user", content: text, createdAt: Date.now() });
+    sendMutation.mutate(text);
   };
+
+  if (historyQuery.isError) {
+    return (
+      <div className="flex flex-col gap-5">
+        <PageHeader eyebrow="AI Chat" title="Ask Nexa" description="Your personal student assistant." />
+        <Panel
+          title={authError ? "Sign in to chat" : "Can't load your conversation"}
+          hint="Something needs your attention"
+        >
+          <p className="text-sm text-muted-foreground">
+            {authError
+              ? "Your chats are saved to your account, so sign in to continue."
+              : (historyQuery.error as Error).message}
+          </p>
+          <div className="mt-4 flex gap-2">
+            {authError ? (
+              <Button asChild>
+                <Link to="/auth">Sign in</Link>
+              </Button>
+            ) : (
+              <Button onClick={() => historyQuery.refetch()}>Try again</Button>
+            )}
+          </div>
+        </Panel>
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-[calc(100svh-7rem)] flex-col gap-5">
       <PageHeader
         eyebrow="AI Chat"
         title="Ask Nexa"
-        description="Mock responses for now — the same interface will talk to a live model later."
+        description="Your conversation is saved to your account and continues where you left off."
+
       />
 
       <div className="panel flex min-h-0 flex-1 flex-col overflow-hidden">
