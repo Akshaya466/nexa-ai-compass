@@ -223,11 +223,23 @@ function ChatPage() {
           {pending && (
             <div className="flex items-center gap-3">
               <div className="grid size-8 shrink-0 place-items-center rounded-lg border border-primary/25 bg-primary/10 text-primary">
-                <Bot className="size-4" />
+                <Loader2 className="size-4 animate-spin" />
               </div>
               <span className="animate-pulse text-sm text-muted-foreground">Nexa is thinking…</span>
             </div>
           )}
+
+          {sendError && (
+            <div className="flex gap-3">
+              <div className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg border border-destructive/30 bg-destructive/10 text-destructive">
+                <Bot className="size-4" />
+              </div>
+              <div className="min-w-0 rounded-2xl border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-sm text-destructive">
+                {sendError}
+              </div>
+            </div>
+          )}
+
           <div ref={endRef} />
         </div>
 
