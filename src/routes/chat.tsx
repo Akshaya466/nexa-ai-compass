@@ -1,12 +1,21 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
-import { ArrowUp, Bot, Square, User } from "lucide-react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { ArrowUp, Bot, Loader2, Square, User } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
+import { Panel } from "@/components/nexa/primitives";
 import { Button } from "@/components/ui/button";
 import { getSuggestedPrompts } from "@/services/nexa";
-import { greeting, sendMessage, type ChatMessage } from "@/services/chat";
+import {
+  greetingContent,
+  listChatMessages,
+  sendChatMessage,
+  type ChatMessage,
+} from "@/services/chat";
 import { cn } from "@/lib/utils";
+
 
 export const Route = createFileRoute("/chat")({
   head: () => ({
