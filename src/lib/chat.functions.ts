@@ -88,6 +88,11 @@ export const sendChatMessage = createServerFn({ method: "POST" })
         model: provider.responses("openai/gpt-6-astra"),
         system: SYSTEM_PROMPT,
         messages: [...history, { role: "user" as const, content: data.content }],
+        tools: createNexaReadTools({
+          supabase: context.supabase as never,
+          userId: context.userId,
+        }),
+        stopWhen: stepCountIs(50),
         providerOptions: {
           openai: {
             forceReasoning: true,
