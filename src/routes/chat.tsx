@@ -217,7 +217,7 @@ function ChatPage() {
               <span className="text-sm text-muted-foreground">Loading your conversation…</span>
             </div>
           )}
-          {!historyQuery.isLoading &&
+          {!loading &&
             messages.map((m) => (
 
             <div
