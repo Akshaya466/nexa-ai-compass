@@ -112,12 +112,29 @@ function ChatPage() {
   const loadMessages = useServerFn(listChatMessages);
   const send = useServerFn(sendChatMessage);
 
+  // Signed-out visitors have no bearer token, so calling the protected server
+  // function would throw. Resolve the session first and gate the chat on it.
+  const sessionQuery = useQuery({
+    queryKey: ["chat-session"],
+    queryFn: async () => {
+      const { supabase } = await import("@/integrations/supabase/client");
+      const { data } = await supabase.auth.getSession();
+      return data.session?.user.id ?? null;
+    },
+    staleTime: 30_000,
+  });
+
+  const signedIn = Boolean(sessionQuery.data);
+
   const historyQuery = useQuery({
     queryKey: ["chat-messages"],
     queryFn: () => loadMessages(),
+    enabled: signedIn,
   });
 
-  const authError = /unauthorized/i.test((historyQuery.error as Error | null)?.message ?? "");
+  const authError =
+    (sessionQuery.isSuccess && !signedIn) ||
+    /unauthorized/i.test((historyQuery.error as Error | null)?.message ?? "");
 
   const sendMutation = useMutation({
     mutationFn: (content: string) => send({ data: { content } }),
@@ -152,7 +169,9 @@ function ChatPage() {
     sendMutation.mutate(text);
   };
 
-  if (historyQuery.isError) {
+  const loading = sessionQuery.isLoading || (signedIn && historyQuery.isLoading);
+
+  if (authError || historyQuery.isError) {
     return (
       <div className="flex flex-col gap-5">
         <PageHeader eyebrow="AI Chat" title="Ask Nexa" description="Your personal student assistant." />
@@ -163,7 +182,7 @@ function ChatPage() {
           <p className="text-sm text-muted-foreground">
             {authError
               ? "Your chats are saved to your account, so sign in to continue."
-              : (historyQuery.error as Error).message}
+              : ((historyQuery.error as Error | null)?.message ?? "Please try again.")}
           </p>
           <div className="mt-4 flex gap-2">
             {authError ? (
@@ -190,7 +209,7 @@ function ChatPage() {
 
       <div className="panel flex min-h-0 flex-1 flex-col overflow-hidden">
         <div className="scrollbar-slim flex-1 space-y-6 overflow-y-auto p-4 sm:p-6">
-          {historyQuery.isLoading && (
+          {loading && (
             <div className="flex items-center gap-3">
               <div className="grid size-8 shrink-0 place-items-center rounded-lg border border-primary/25 bg-primary/10 text-primary">
                 <Loader2 className="size-4 animate-spin" />
@@ -198,7 +217,7 @@ function ChatPage() {
               <span className="text-sm text-muted-foreground">Loading your conversation…</span>
             </div>
           )}
-          {!historyQuery.isLoading &&
+          {!loading &&
             messages.map((m) => (
 
             <div
