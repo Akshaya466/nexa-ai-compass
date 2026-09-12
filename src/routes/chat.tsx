@@ -169,7 +169,9 @@ function ChatPage() {
     sendMutation.mutate(text);
   };
 
-  if (historyQuery.isError) {
+  const loading = sessionQuery.isLoading || (signedIn && historyQuery.isLoading);
+
+  if (authError || historyQuery.isError) {
     return (
       <div className="flex flex-col gap-5">
         <PageHeader eyebrow="AI Chat" title="Ask Nexa" description="Your personal student assistant." />
