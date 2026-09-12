@@ -130,6 +130,27 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
+  // A session stored in this browser can outlive its account (deleted user or
+  // rotated keys). Its token then fails every server call with
+  // "Unauthorized: Invalid token". Clear it once on load so pages fall back to
+  // their normal signed-out states.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const { supabase } = await import("@/integrations/supabase/client");
+      const { data } = await supabase.auth.getSession();
+      if (!data.session || cancelled) return;
+      const { error } = await supabase.auth.getUser();
+      if (error && !cancelled) {
+        await supabase.auth.signOut();
+        queryClient.clear();
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [queryClient]);
+
   return (
     <QueryClientProvider client={queryClient}>
       <SidebarProvider>
