@@ -182,7 +182,7 @@ function ChatPage() {
           <p className="text-sm text-muted-foreground">
             {authError
               ? "Your chats are saved to your account, so sign in to continue."
-              : (historyQuery.error as Error).message}
+              : ((historyQuery.error as Error | null)?.message ?? "Please try again.")}
           </p>
           <div className="mt-4 flex gap-2">
             {authError ? (
