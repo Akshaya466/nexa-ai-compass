@@ -56,8 +56,9 @@ export const sendChatMessage = createServerFn({ method: "POST" })
     const apiKey = process.env["LOVABLE_API_KEY"];
     if (!apiKey) throw new Error("AI is not configured yet. Please try again later.");
 
-    const { streamText } = await import("ai");
+    const { streamText, stepCountIs } = await import("ai");
     const { createLovableResponsesProvider } = await import("@/lib/ai-gateway.server");
+    const { createNexaReadTools } = await import("@/lib/nexa-tools.server");
 
     const { data: historyRows, error: historyError } = await context.supabase
       .from("chat_messages")
