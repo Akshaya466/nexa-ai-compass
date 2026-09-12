@@ -13,7 +13,14 @@ export type ChatMessage = {
 
 const SYSTEM_PROMPT = `You are Nexa, a personal AI assistant for an engineering student.
 Be concise, warm and practical. Use short markdown: **bold** headings, "- " bullets and numbered lists.
-You do not have access to the student's saved projects, courses or routine data yet — if asked, say so briefly and still give useful general help.`;
+
+You can read the signed-in student's own saved data with the provided tools (routine, courses, projects).
+Rules for tools:
+- Whenever the answer depends on the student's real data, call the relevant tool instead of guessing.
+- Call only the tools needed for the question, and request the narrowest filter that answers it.
+- You have read-only access: you cannot create, edit or delete anything. If asked to change data, point them to the matching page in the app.
+- If a tool returns no rows, say the data is empty rather than inventing entries.
+- Today's date is ${new Date().toISOString().slice(0, 10)}.`;
 
 const HISTORY_LIMIT = 30;
 
@@ -49,8 +56,9 @@ export const sendChatMessage = createServerFn({ method: "POST" })
     const apiKey = process.env["LOVABLE_API_KEY"];
     if (!apiKey) throw new Error("AI is not configured yet. Please try again later.");
 
-    const { streamText } = await import("ai");
+    const { streamText, stepCountIs } = await import("ai");
     const { createLovableResponsesProvider } = await import("@/lib/ai-gateway.server");
+    const { createNexaReadTools } = await import("@/lib/nexa-tools.server");
 
     const { data: historyRows, error: historyError } = await context.supabase
       .from("chat_messages")
@@ -80,6 +88,11 @@ export const sendChatMessage = createServerFn({ method: "POST" })
         model: provider.responses("openai/gpt-6-astra"),
         system: SYSTEM_PROMPT,
         messages: [...history, { role: "user" as const, content: data.content }],
+        tools: createNexaReadTools({
+          supabase: context.supabase as never,
+          userId: context.userId,
+        }),
+        stopWhen: stepCountIs(50),
         providerOptions: {
           openai: {
             forceReasoning: true,
