@@ -209,7 +209,7 @@ function ChatPage() {
 
       <div className="panel flex min-h-0 flex-1 flex-col overflow-hidden">
         <div className="scrollbar-slim flex-1 space-y-6 overflow-y-auto p-4 sm:p-6">
-          {historyQuery.isLoading && (
+          {loading && (
             <div className="flex items-center gap-3">
               <div className="grid size-8 shrink-0 place-items-center rounded-lg border border-primary/25 bg-primary/10 text-primary">
                 <Loader2 className="size-4 animate-spin" />
