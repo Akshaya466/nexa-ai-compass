@@ -112,12 +112,29 @@ function ChatPage() {
   const loadMessages = useServerFn(listChatMessages);
   const send = useServerFn(sendChatMessage);
 
+  // Signed-out visitors have no bearer token, so calling the protected server
+  // function would throw. Resolve the session first and gate the chat on it.
+  const sessionQuery = useQuery({
+    queryKey: ["chat-session"],
+    queryFn: async () => {
+      const { supabase } = await import("@/integrations/supabase/client");
+      const { data } = await supabase.auth.getSession();
+      return data.session?.user.id ?? null;
+    },
+    staleTime: 30_000,
+  });
+
+  const signedIn = Boolean(sessionQuery.data);
+
   const historyQuery = useQuery({
     queryKey: ["chat-messages"],
     queryFn: () => loadMessages(),
+    enabled: signedIn,
   });
 
-  const authError = /unauthorized/i.test((historyQuery.error as Error | null)?.message ?? "");
+  const authError =
+    (sessionQuery.isSuccess && !signedIn) ||
+    /unauthorized/i.test((historyQuery.error as Error | null)?.message ?? "");
 
   const sendMutation = useMutation({
     mutationFn: (content: string) => send({ data: { content } }),
