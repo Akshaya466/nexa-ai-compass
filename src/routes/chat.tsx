@@ -141,6 +141,10 @@ function ChatPage() {
     onSuccess: async () => {
       setOptimistic(null);
       await queryClient.invalidateQueries({ queryKey: ["chat-messages"] });
+      // Nexa can change projects/courses/routine, so refresh the pages that read them.
+      for (const key of [["projects"], ["courses"], ["routine_tasks"], ["profile"]]) {
+        void queryClient.invalidateQueries({ queryKey: key });
+      }
     },
     onError: (error: Error) => {
       setOptimistic(null);

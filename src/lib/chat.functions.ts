@@ -62,6 +62,7 @@ export const sendChatMessage = createServerFn({ method: "POST" })
     const { streamText, stepCountIs } = await import("ai");
     const { createLovableResponsesProvider } = await import("@/lib/ai-gateway.server");
     const { createNexaReadTools } = await import("@/lib/nexa-tools.server");
+    const { createNexaWriteTools } = await import("@/lib/nexa-write-tools.server");
 
     const { data: historyRows, error: historyError } = await context.supabase
       .from("chat_messages")
@@ -91,10 +92,16 @@ export const sendChatMessage = createServerFn({ method: "POST" })
         model: provider.responses("openai/gpt-6-astra"),
         system: SYSTEM_PROMPT,
         messages: [...history, { role: "user" as const, content: data.content }],
-        tools: createNexaReadTools({
-          supabase: context.supabase as never,
-          userId: context.userId,
-        }),
+        tools: {
+          ...createNexaReadTools({
+            supabase: context.supabase as never,
+            userId: context.userId,
+          }),
+          ...createNexaWriteTools({
+            supabase: context.supabase as never,
+            userId: context.userId,
+          }),
+        },
         stopWhen: stepCountIs(50),
         providerOptions: {
           openai: {
