@@ -30,17 +30,6 @@ export type Project = {
   updated: string;
 };
 
-export type Internship = {
-  id: string;
-  role: string;
-  company: string;
-  location: string;
-  stipend: string;
-  deadline: string;
-  match: number;
-  tags: string[];
-  status: "New" | "Applied" | "Shortlisted";
-};
 
 export type Recommendation = {
   id: string;

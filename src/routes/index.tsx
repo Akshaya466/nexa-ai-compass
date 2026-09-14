@@ -79,27 +79,13 @@ function Dashboard() {
   });
   const coursesQuery = useQuery({ queryKey: ["courses"], queryFn: listCourses, retry: false });
   const projectsQuery = useQuery({ queryKey: ["projects"], queryFn: listProjects, retry: false });
-
-  const tasks: RoutineTaskRow[] = routineQuery.data ?? [];
-  const courses: CourseRow[] = coursesQuery.data ?? [];
-  const projects: ProjectRow[] = projectsQuery.data ?? [];
-
-  const totalTasks = tasks.length;
-  const doneTasks = tasks.filter((t) => t.completed).length;
-  const completion = completionPercent(tasks);
-
-  const activeCourses = courses.filter((c) => c.status !== "Completed");
-  const avgProgress =
-    courses.length === 0
-      ? 0
-      : Math.round(courses.reduce((sum, c) => sum + (c.progress ?? 0), 0) / courses.length);
-  const recentCourses = courses.slice(0, 6);
-
-  const activeProjects = projects.filter((p) => p.status !== "Shipped");
-  const shippedProjects = projects.filter((p) => p.status === "Shipped");
-  const recentProjects = projects.slice(0, 4);
-
-  const internships = getInternships().slice(0, 3);
+  const internshipsQuery = useQuery({
+    queryKey: ["internships"],
+    queryFn: listInternships,
+    retry: false,
+  });
+...
+  const internships: InternshipRow[] = (internshipsQuery.data ?? []).slice(0, 3);
   const recs = getRecommendations();
   const name = profileQuery.data?.name ?? "Student";
 
