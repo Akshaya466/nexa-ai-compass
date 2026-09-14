@@ -7,8 +7,9 @@ import { Panel, StatTile, StatusBadge, Tag } from "@/components/nexa/primitives"
 import { PageHeader } from "@/components/layout/page-header";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getInternships, getRecommendations } from "@/services/nexa";
+import { getRecommendations } from "@/services/nexa";
 import { listCourses, type CourseRow } from "@/services/courses";
+import { listInternships, type InternshipRow } from "@/services/internships";
 import { listProjects, type ProjectRow } from "@/services/projects";
 import {
   completionPercent,
@@ -78,27 +79,15 @@ function Dashboard() {
   });
   const coursesQuery = useQuery({ queryKey: ["courses"], queryFn: listCourses, retry: false });
   const projectsQuery = useQuery({ queryKey: ["projects"], queryFn: listProjects, retry: false });
-
+  const internshipsQuery = useQuery({
+    queryKey: ["internships"],
+    queryFn: listInternships,
+    retry: false,
+  });
   const tasks: RoutineTaskRow[] = routineQuery.data ?? [];
   const courses: CourseRow[] = coursesQuery.data ?? [];
   const projects: ProjectRow[] = projectsQuery.data ?? [];
-
-  const totalTasks = tasks.length;
-  const doneTasks = tasks.filter((t) => t.completed).length;
-  const completion = completionPercent(tasks);
-
-  const activeCourses = courses.filter((c) => c.status !== "Completed");
-  const avgProgress =
-    courses.length === 0
-      ? 0
-      : Math.round(courses.reduce((sum, c) => sum + (c.progress ?? 0), 0) / courses.length);
-  const recentCourses = courses.slice(0, 6);
-
-  const activeProjects = projects.filter((p) => p.status !== "Shipped");
-  const shippedProjects = projects.filter((p) => p.status === "Shipped");
-  const recentProjects = projects.slice(0, 4);
-
-  const internships = getInternships().slice(0, 3);
+  const internships: InternshipRow[] = (internshipsQuery.data ?? []).slice(0, 3);
   const recs = getRecommendations();
   const name = profileQuery.data?.name ?? "Student";
 
@@ -299,7 +288,7 @@ function Dashboard() {
                   )}
                   <ProgressBar value={project.progress} className="mt-3" />
                   <div className="mt-3 flex flex-wrap items-center gap-2">
-                    {project.tech_stack.map((s) => (
+                    {project.tech_stack.map((s: string) => (
                       <Tag key={s}>{s}</Tag>
                     ))}
                   </div>
@@ -318,11 +307,17 @@ function Dashboard() {
             </Link>
           }
         >
-          <div className="grid gap-3">
-            {internships.map((item) => (
-              <InternshipCard key={item.id} item={item} />
-            ))}
-          </div>
+          {internshipsQuery.isLoading ? (
+            <Rows />
+          ) : internships.length === 0 ? (
+            <Empty>No internship opportunities found yet.</Empty>
+          ) : (
+            <div className="grid gap-3">
+              {internships.map((item) => (
+                <InternshipCard key={item.id} item={item} />
+              ))}
+            </div>
+          )}
         </Panel>
       </div>
     </div>

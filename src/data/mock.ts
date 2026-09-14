@@ -30,17 +30,6 @@ export type Project = {
   updated: string;
 };
 
-export type Internship = {
-  id: string;
-  role: string;
-  company: string;
-  location: string;
-  stipend: string;
-  deadline: string;
-  match: number;
-  tags: string[];
-  status: "New" | "Applied" | "Shortlisted";
-};
 
 export type Recommendation = {
   id: string;
@@ -156,53 +145,6 @@ export const projects: Project[] = [
     stack: ["Python", "FastAPI"],
     nextStep: "Collect feedback from classmates",
     updated: "Last week",
-  },
-];
-
-export const internships: Internship[] = [
-  {
-    id: "i1",
-    role: "Frontend Engineering Intern",
-    company: "Zeta Labs",
-    location: "Remote",
-    stipend: "₹35,000 / mo",
-    deadline: "Aug 21",
-    match: 92,
-    tags: ["React", "TypeScript", "UI"],
-    status: "New",
-  },
-  {
-    id: "i2",
-    role: "SDE Intern — Platform",
-    company: "Orbit Systems",
-    location: "Bengaluru",
-    stipend: "₹50,000 / mo",
-    deadline: "Aug 25",
-    match: 84,
-    tags: ["Java", "DSA", "Backend"],
-    status: "New",
-  },
-  {
-    id: "i3",
-    role: "ML Research Intern",
-    company: "Vertex AI Lab",
-    location: "Hybrid — Chennai",
-    stipend: "₹40,000 / mo",
-    deadline: "Sep 02",
-    match: 71,
-    tags: ["Python", "PyTorch"],
-    status: "Applied",
-  },
-  {
-    id: "i4",
-    role: "Cloud Infra Intern",
-    company: "Northwind Cloud",
-    location: "Hyderabad",
-    stipend: "₹38,000 / mo",
-    deadline: "Sep 08",
-    match: 66,
-    tags: ["AWS", "Docker"],
-    status: "Shortlisted",
   },
 ];
 
