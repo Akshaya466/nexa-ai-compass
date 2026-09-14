@@ -84,6 +84,9 @@ function Dashboard() {
     queryFn: listInternships,
     retry: false,
   });
+  const tasks: RoutineTaskRow[] = routineQuery.data ?? [];
+  const courses: CourseRow[] = coursesQuery.data ?? [];
+  const projects: ProjectRow[] = projectsQuery.data ?? [];
   const internships: InternshipRow[] = (internshipsQuery.data ?? []).slice(0, 3);
   const recs = getRecommendations();
   const name = profileQuery.data?.name ?? "Student";
