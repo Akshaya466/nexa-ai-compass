@@ -4,7 +4,6 @@
 
 import {
   courses,
-  internships,
   projects,
   recommendations,
   routine,
@@ -12,7 +11,6 @@ import {
   suggestedPrompts,
   trends,
   type Course,
-  type Internship,
   type Project,
   type Recommendation,
   type RoutineTask,
@@ -23,7 +21,6 @@ export const getStudent = () => student;
 export const getRoutine = (): RoutineTask[] => routine;
 export const getCourses = (): Course[] => courses;
 export const getProjects = (): Project[] => projects;
-export const getInternships = (): Internship[] => internships;
 export const getRecommendations = (): Recommendation[] => recommendations;
 export const getTrends = (): Trend[] => trends;
 export const getSuggestedPrompts = (): string[] => suggestedPrompts;

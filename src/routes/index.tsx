@@ -7,8 +7,9 @@ import { Panel, StatTile, StatusBadge, Tag } from "@/components/nexa/primitives"
 import { PageHeader } from "@/components/layout/page-header";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getInternships, getRecommendations } from "@/services/nexa";
+import { getRecommendations } from "@/services/nexa";
 import { listCourses, type CourseRow } from "@/services/courses";
+import { listInternships, type InternshipRow } from "@/services/internships";
 import { listProjects, type ProjectRow } from "@/services/projects";
 import {
   completionPercent,
