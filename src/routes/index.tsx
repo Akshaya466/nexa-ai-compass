@@ -288,7 +288,7 @@ function Dashboard() {
                   )}
                   <ProgressBar value={project.progress} className="mt-3" />
                   <div className="mt-3 flex flex-wrap items-center gap-2">
-                    {project.tech_stack.map((s) => (
+                    {project.tech_stack.map((s: string) => (
                       <Tag key={s}>{s}</Tag>
                     ))}
                   </div>

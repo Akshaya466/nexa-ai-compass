@@ -63,7 +63,7 @@ function InternshipsPage() {
           icon={Sparkles}
           label="Best match"
           value={query.isLoading ? "—" : `${best}%`}
-          hint={all.length ? "Top scored posting" : undefined}
+          hint={all.length ? "Top scored posting" : "No postings yet"}
         />
         <StatTile
           icon={CalendarClock}
