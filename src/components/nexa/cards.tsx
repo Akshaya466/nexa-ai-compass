@@ -100,29 +100,30 @@ export function ProjectCard({ project }: { project: Project }) {
   );
 }
 
-export function InternshipCard({ item }: { item: Internship }) {
+export function InternshipCard({ item }: { item: InternshipRow }) {
+  const meta = [item.company, item.location ?? item.mode].filter(Boolean).join(" · ");
   return (
     <article className="panel hover-lift p-4">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
         <div className="min-w-0">
           <h3 className="truncate text-sm font-semibold">{item.role}</h3>
-          <p className="truncate text-xs text-muted-foreground">
-            {item.company} · {item.location}
-          </p>
+          <p className="truncate text-xs text-muted-foreground">{meta}</p>
         </div>
         <StatusBadge status={item.status} />
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-        <span className="text-foreground">{item.stipend}</span>
-        <span>Closes {item.deadline}</span>
-        <span className="text-primary">{item.match}% match</span>
+        {item.stipend && <span className="text-foreground">{item.stipend}</span>}
+        <span>Closes {formatDeadline(item.deadline)}</span>
+        <span className="text-primary">{item.match_score}% match</span>
       </div>
-      <ProgressBar value={item.match} className="mt-3" />
-      <div className="mt-3 flex flex-wrap gap-2">
-        {item.tags.map((t) => (
-          <Tag key={t}>{t}</Tag>
-        ))}
-      </div>
+      <ProgressBar value={item.match_score} className="mt-3" />
+      {item.skills.length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {item.skills.map((t) => (
+            <Tag key={t}>{t}</Tag>
+          ))}
+        </div>
+      )}
     </article>
   );
 }
