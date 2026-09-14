@@ -2,7 +2,8 @@ import { Check, Clock } from "lucide-react";
 
 import { Panel, StatusBadge, Tag } from "@/components/nexa/primitives";
 import { ProgressBar } from "@/components/ui/progress-bar";
-import type { Course, Internship, Project, Recommendation, RoutineTask, Trend } from "@/data/mock";
+import type { Course, Project, Recommendation, RoutineTask, Trend } from "@/data/mock";
+import { formatDeadline, type InternshipRow } from "@/services/internships";
 import { cn } from "@/lib/utils";
 
 export function RoutineList({
