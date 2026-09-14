@@ -305,11 +305,17 @@ function Dashboard() {
             </Link>
           }
         >
-          <div className="grid gap-3">
-            {internships.map((item) => (
-              <InternshipCard key={item.id} item={item} />
-            ))}
-          </div>
+          {internshipsQuery.isLoading ? (
+            <Rows />
+          ) : internships.length === 0 ? (
+            <Empty>No internship opportunities found yet.</Empty>
+          ) : (
+            <div className="grid gap-3">
+              {internships.map((item) => (
+                <InternshipCard key={item.id} item={item} />
+              ))}
+            </div>
+          )}
         </Panel>
       </div>
     </div>
