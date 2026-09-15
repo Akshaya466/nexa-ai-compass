@@ -89,6 +89,21 @@ function Dashboard() {
   const projects: ProjectRow[] = projectsQuery.data ?? [];
   const internships: InternshipRow[] = (internshipsQuery.data ?? []).slice(0, 3);
   const recs = getRecommendations();
+
+  const totalTasks = tasks.length;
+  const doneTasks = tasks.filter((t) => t.completed).length;
+  const completion = completionPercent(tasks);
+
+  const activeCourses = courses.filter((c) => c.status !== "Completed");
+  const avgProgress =
+    courses.length === 0
+      ? 0
+      : Math.round(courses.reduce((sum, c) => sum + (c.progress ?? 0), 0) / courses.length);
+  const recentCourses = courses.slice(0, 6);
+
+  const activeProjects = projects.filter((p) => p.status !== "Shipped");
+  const shippedProjects = projects.filter((p) => p.status === "Shipped");
+  const recentProjects = projects.slice(0, 4);
   const name = profileQuery.data?.name ?? "Student";
 
   const loading = routineQuery.isLoading || coursesQuery.isLoading || projectsQuery.isLoading;
