@@ -15,6 +15,13 @@
       "when": 1789142228386,
       "tag": "0001_clear_chat_test_rows",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1789479383884,
+      "tag": "0002_create_app_user_connections",
+      "breakpoints": true
     }
   ]
 }
