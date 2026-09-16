@@ -110,9 +110,10 @@ function SettingsPage() {
         </Panel>
       </div>
 
-      <Panel title="Integrations" hint="Available in a later release">
+      <Panel title="Integrations" hint="Connect your own accounts">
         <div className="grid gap-3 sm:grid-cols-3">
-          {["Cloud sync", "Calendar", "AI model key"].map((item) => (
+          <GmailConnectCard />
+          {["Cloud sync", "Calendar"].map((item) => (
             <div key={item} className="rounded-xl border border-border bg-secondary/40 p-4">
               <p className="text-sm font-medium">{item}</p>
               <p className="mt-1 text-xs text-muted-foreground">Not connected</p>
@@ -120,6 +121,7 @@ function SettingsPage() {
           ))}
         </div>
       </Panel>
+
     </div>
   );
 }
