@@ -45,6 +45,12 @@ export function AppSidebar() {
   const pathname = useRouterState({ select: (r) => r.location.pathname });
   const isActive = (url: string) => (url === "/" ? pathname === "/" : pathname.startsWith(url));
 
+  // Same ["profile"] query key as Settings → Profile, so saving the form
+  // invalidates this card immediately; RLS scopes the row to the signed-in user.
+  const profileQuery = useQuery({ queryKey: ["profile"], queryFn: getProfile, retry: false });
+  const profile = profileQuery.data ?? null;
+  const subtitle = [profile?.branch, profile?.year].filter(Boolean).join(" · ");
+
   return (
     <Sidebar collapsible="icon" className="border-r border-sidebar-border">
       <SidebarHeader className="px-3 py-4">
