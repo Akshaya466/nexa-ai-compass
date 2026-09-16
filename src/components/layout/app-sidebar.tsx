@@ -24,7 +24,9 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { student } from "@/data/mock";
+import { useQuery } from "@tanstack/react-query";
+
+import { getProfile } from "@/services/profile";
 
 const nav = [
   { title: "Dashboard", url: "/", icon: LayoutDashboard },
@@ -42,6 +44,12 @@ export function AppSidebar() {
   const collapsed = state === "collapsed";
   const pathname = useRouterState({ select: (r) => r.location.pathname });
   const isActive = (url: string) => (url === "/" ? pathname === "/" : pathname.startsWith(url));
+
+  // Same ["profile"] query key as Settings → Profile, so saving the form
+  // invalidates this card immediately; RLS scopes the row to the signed-in user.
+  const profileQuery = useQuery({ queryKey: ["profile"], queryFn: getProfile, retry: false });
+  const profile = profileQuery.data ?? null;
+  const subtitle = [profile?.branch, profile?.year].filter(Boolean).join(" · ");
 
   return (
     <Sidebar collapsible="icon" className="border-r border-sidebar-border">
@@ -93,9 +101,11 @@ export function AppSidebar() {
 
         {!collapsed && (
           <div className="mt-1 rounded-xl border border-sidebar-border bg-background/40 p-3">
-            <p className="truncate text-sm font-medium">{student.name}</p>
+            <p className="truncate text-sm font-medium">
+              {profileQuery.isLoading ? "…" : (profile?.name ?? "Student")}
+            </p>
             <p className="truncate text-xs text-muted-foreground">
-              {student.branch} · {student.year}
+              {subtitle || "Set up your profile in Settings"}
             </p>
           </div>
         )}
