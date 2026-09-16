@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { Toaster } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
 import { getStudent } from "@/services/nexa";
 
@@ -56,6 +57,7 @@ function SettingsPage() {
 
   return (
     <div className="space-y-6">
+      <Toaster />
       <PageHeader
         eyebrow="Settings"
         title="Preferences"
