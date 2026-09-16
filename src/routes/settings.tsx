@@ -54,9 +54,93 @@ function ToggleRow({
   );
 }
 
-function SettingsPage() {
-  const student = getStudent();
+function ProfilePanel() {
+  const queryClient = useQueryClient();
+  const profileQuery = useQuery({ queryKey: ["profile"], queryFn: getProfile, retry: false });
 
+  const [name, setName] = useState("");
+  const [branch, setBranch] = useState("");
+  const [year, setYear] = useState("");
+  const [goal, setGoal] = useState("");
+
+  // Hydrate the form from the saved profile once it loads (and after refetches).
+  useEffect(() => {
+    const p = profileQuery.data;
+    if (!p) return;
+    setName(p.name ?? "");
+    setBranch(p.branch ?? "");
+    setYear(p.year ?? "");
+    setGoal(p.primary_goal ?? "");
+  }, [profileQuery.data]);
+
+  const saveMutation = useMutation({
+    mutationFn: saveProfile,
+    onSuccess: (saved) => {
+      queryClient.setQueryData(["profile"], saved);
+      queryClient.invalidateQueries({ queryKey: ["profile"] });
+      toast.success("Profile saved.");
+    },
+    onError: (error) => {
+      toast.error(error instanceof Error ? error.message : "Could not save your profile.");
+    },
+  });
+
+  if (profileQuery.isLoading) {
+    return (
+      <Panel title="Profile" hint="Shown across Nexa">
+        <p className="text-sm text-muted-foreground">Loading your profile…</p>
+      </Panel>
+    );
+  }
+
+  if (profileQuery.isError) {
+    return (
+      <Panel title="Profile" hint="Shown across Nexa">
+        <p className="text-sm text-muted-foreground">
+          {profileQuery.error instanceof Error
+            ? profileQuery.error.message
+            : "Could not load your profile."}
+        </p>
+      </Panel>
+    );
+  }
+
+  return (
+    <Panel title="Profile" hint="Shown across Nexa">
+      <form
+        className="grid gap-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          saveMutation.mutate({ name, branch, year, primary_goal: goal });
+        }}
+      >
+        <div className="grid gap-2">
+          <Label htmlFor="name">Name</Label>
+          <Input id="name" value={name} onChange={(e) => setName(e.target.value)} />
+        </div>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <div className="grid gap-2">
+            <Label htmlFor="branch">Branch</Label>
+            <Input id="branch" value={branch} onChange={(e) => setBranch(e.target.value)} />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="year">Year</Label>
+            <Input id="year" value={year} onChange={(e) => setYear(e.target.value)} />
+          </div>
+        </div>
+        <div className="grid gap-2">
+          <Label htmlFor="goal">Primary goal</Label>
+          <Input id="goal" value={goal} onChange={(e) => setGoal(e.target.value)} />
+        </div>
+        <Button type="submit" className="w-fit" disabled={saveMutation.isPending}>
+          {saveMutation.isPending ? "Saving…" : "Save profile"}
+        </Button>
+      </form>
+    </Panel>
+  );
+}
+
+function SettingsPage() {
   return (
     <div className="space-y-6">
       <Toaster />
@@ -67,29 +151,7 @@ function SettingsPage() {
       />
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Panel title="Profile" hint="Shown across Nexa">
-          <div className="grid gap-4">
-            <div className="grid gap-2">
-              <Label htmlFor="name">Name</Label>
-              <Input id="name" defaultValue={student.name} />
-            </div>
-            <div className="grid gap-2 sm:grid-cols-2">
-              <div className="grid gap-2">
-                <Label htmlFor="branch">Branch</Label>
-                <Input id="branch" defaultValue={student.branch} />
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="year">Year</Label>
-                <Input id="year" defaultValue={student.year} />
-              </div>
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="goal">Primary goal</Label>
-              <Input id="goal" defaultValue="Land a frontend engineering internship" />
-            </div>
-            <Button className="w-fit">Save profile</Button>
-          </div>
-        </Panel>
+        <ProfilePanel />
 
         <Panel title="Assistant behaviour" hint="How Nexa talks to you">
           <div>
