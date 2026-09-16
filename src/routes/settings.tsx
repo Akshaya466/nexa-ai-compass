@@ -1,7 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 
+import { GmailConnectCard } from "@/components/nexa/gmail-connect-card";
 import { Panel } from "@/components/nexa/primitives";
+
 import { PageHeader } from "@/components/layout/page-header";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
