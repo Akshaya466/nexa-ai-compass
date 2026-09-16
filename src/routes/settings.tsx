@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 
 import { GmailConnectCard } from "@/components/nexa/gmail-connect-card";
 import { Panel } from "@/components/nexa/primitives";
@@ -10,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Toaster } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
-import { getStudent } from "@/services/nexa";
+import { getProfile, saveProfile } from "@/services/profile";
 
 export const Route = createFileRoute("/settings")({
   head: () => ({
