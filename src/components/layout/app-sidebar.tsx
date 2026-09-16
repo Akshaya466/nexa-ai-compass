@@ -101,9 +101,11 @@ export function AppSidebar() {
 
         {!collapsed && (
           <div className="mt-1 rounded-xl border border-sidebar-border bg-background/40 p-3">
-            <p className="truncate text-sm font-medium">{student.name}</p>
+            <p className="truncate text-sm font-medium">
+              {profileQuery.isLoading ? "…" : (profile?.name ?? "Student")}
+            </p>
             <p className="truncate text-xs text-muted-foreground">
-              {student.branch} · {student.year}
+              {subtitle || "Set up your profile in Settings"}
             </p>
           </div>
         )}
