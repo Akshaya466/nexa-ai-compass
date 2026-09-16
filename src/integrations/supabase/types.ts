@@ -183,6 +183,7 @@ export type Database = {
           focus_hours: number
           id: string
           name: string
+          primary_goal: string | null
           streak: number
           updated_at: string
           year: string | null
@@ -193,6 +194,7 @@ export type Database = {
           focus_hours?: number
           id: string
           name?: string
+          primary_goal?: string | null
           streak?: number
           updated_at?: string
           year?: string | null
@@ -203,6 +205,7 @@ export type Database = {
           focus_hours?: number
           id?: string
           name?: string
+          primary_goal?: string | null
           streak?: number
           updated_at?: string
           year?: string | null
