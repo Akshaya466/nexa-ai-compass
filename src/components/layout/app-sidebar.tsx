@@ -24,7 +24,9 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { student } from "@/data/mock";
+import { useQuery } from "@tanstack/react-query";
+
+import { getProfile } from "@/services/profile";
 
 const nav = [
   { title: "Dashboard", url: "/", icon: LayoutDashboard },
