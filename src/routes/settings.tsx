@@ -1,11 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 
+import { GmailConnectCard } from "@/components/nexa/gmail-connect-card";
 import { Panel } from "@/components/nexa/primitives";
+
 import { PageHeader } from "@/components/layout/page-header";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { Toaster } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
 import { getStudent } from "@/services/nexa";
 
@@ -54,6 +57,7 @@ function SettingsPage() {
 
   return (
     <div className="space-y-6">
+      <Toaster />
       <PageHeader
         eyebrow="Settings"
         title="Preferences"
@@ -110,9 +114,10 @@ function SettingsPage() {
         </Panel>
       </div>
 
-      <Panel title="Integrations" hint="Available in a later release">
+      <Panel title="Integrations" hint="Connect your own accounts">
         <div className="grid gap-3 sm:grid-cols-3">
-          {["Cloud sync", "Calendar", "AI model key"].map((item) => (
+          <GmailConnectCard />
+          {["Cloud sync", "Calendar"].map((item) => (
             <div key={item} className="rounded-xl border border-border bg-secondary/40 p-4">
               <p className="text-sm font-medium">{item}</p>
               <p className="mt-1 text-xs text-muted-foreground">Not connected</p>
@@ -120,6 +125,7 @@ function SettingsPage() {
           ))}
         </div>
       </Panel>
+
     </div>
   );
 }
