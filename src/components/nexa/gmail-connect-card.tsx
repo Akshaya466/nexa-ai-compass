@@ -71,13 +71,16 @@ export function GmailConnectCard() {
     }
     setBusy(true);
     try {
-      const { authorizationUrl } = await startGmailConnect();
+      const { authorizationUrl } = await startGmailConnect({
+        data: { origin: window.location.origin },
+      });
       const completion = waitForOAuthCompletion(popup);
       popup.location.href = authorizationUrl;
       const code = await completion;
       if (code) await completeGmailConnection({ data: { code } });
       await queryClient.invalidateQueries({ queryKey: ["gmail-connection"] });
-      toast.success("Gmail connected");
+      await queryClient.invalidateQueries({ queryKey: ["gmail-internship-messages"] });
+      toast.success(reconnect ? "Gmail reconnected" : "Gmail connected");
     } catch (error) {
       popup.close();
       toast.error(error instanceof Error ? error.message : "Could not connect Gmail.");
@@ -90,6 +93,7 @@ export function GmailConnectCard() {
     mutationFn: () => disconnectGmail(),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["gmail-connection"] });
+      await queryClient.invalidateQueries({ queryKey: ["gmail-internship-messages"] });
       toast.success("Gmail disconnected");
     },
     onError: (error) =>
@@ -114,8 +118,8 @@ export function GmailConnectCard() {
                 ? "Checking connection…"
                 : connected
                   ? connectionQuery.data?.email
-                    ? `Gmail Connected · ${connectionQuery.data.email}`
-                    : "Gmail Connected"
+                    ? `Gmail connected · ${connectionQuery.data.email}`
+                    : "Gmail connected"
                   : reconnect
                     ? "Your Gmail access needs to be renewed"
                     : "Not connected"}
