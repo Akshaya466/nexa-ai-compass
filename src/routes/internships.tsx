@@ -1,7 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Briefcase, CalendarClock, Inbox, Sparkles } from "lucide-react";
+import { Briefcase, CalendarClock, Inbox, Mail, Sparkles } from "lucide-react";
+
+import { getGmailInternshipMessages } from "@/lib/gmail.functions";
 
 import { InternshipCard } from "@/components/nexa/cards";
 import { Panel, StatTile } from "@/components/nexa/primitives";
@@ -131,6 +133,69 @@ function InternshipsPage() {
           </div>
         )}
       </Panel>
+
+      <GmailUpdatesPanel signedIn={!unauthenticated} />
     </div>
+  );
+}
+
+function GmailUpdatesPanel({ signedIn }: { signedIn: boolean }) {
+  const gmail = useQuery({
+    queryKey: ["gmail-internship-messages"],
+    queryFn: () => getGmailInternshipMessages(),
+    enabled: signedIn,
+    retry: false,
+  });
+  const data = gmail.data;
+
+  return (
+    <Panel title="Email updates" hint="From your connected Gmail">
+      {!signedIn ? (
+        <p className="py-6 text-center text-sm text-muted-foreground">
+          Sign in to see internship emails from your Gmail.
+        </p>
+      ) : gmail.isLoading ? (
+        <div className="space-y-2">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <Skeleton key={i} className="h-14 w-full rounded-xl" />
+          ))}
+        </div>
+      ) : gmail.isError ? (
+        <p className="py-6 text-center text-sm text-muted-foreground">
+          {(gmail.error as Error).message}
+        </p>
+      ) : !data?.connected ? (
+        <div className="flex flex-col items-center gap-2 py-8 text-center">
+          <Mail className="size-7 text-muted-foreground/50" />
+          <p className="text-sm text-muted-foreground">
+            {"reconnectRequired" in data && data.reconnectRequired
+              ? "Your Gmail access needs to be renewed."
+              : "Connect Gmail to see internship emails here."}
+          </p>
+          <Link to="/settings" className="text-sm font-medium text-primary">
+            Go to Settings →
+          </Link>
+        </div>
+      ) : data.messages.length === 0 ? (
+        <p className="py-6 text-center text-sm text-muted-foreground">
+          No internship-related emails in the last 90 days.
+        </p>
+      ) : (
+        <ul className="divide-y divide-border">
+          {data.messages.map((m) => (
+            <li key={m.id} className="py-3">
+              <div className="flex items-baseline justify-between gap-3">
+                <p className="truncate text-sm font-medium">{m.subject}</p>
+                <span className="shrink-0 text-xs text-muted-foreground">
+                  {m.date ? new Date(m.date).toLocaleDateString() : ""}
+                </span>
+              </div>
+              <p className="truncate text-xs text-muted-foreground">{m.from}</p>
+              <p className="mt-1 line-clamp-2 text-xs text-muted-foreground/80">{m.snippet}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
   );
 }
