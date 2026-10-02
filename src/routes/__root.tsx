@@ -13,6 +13,7 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AppSidebar } from "@/components/layout/app-sidebar";
+import { AuthButton } from "@/components/layout/auth-button";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 
 function NotFoundComponent() {
@@ -163,9 +164,7 @@ function RootComponent() {
               <span className="min-w-0 truncate font-display text-sm font-semibold tracking-tight">
                 Nexa
               </span>
-              <span className="ml-auto hidden shrink-0 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs text-primary sm:block">
-                Mock data
-              </span>
+              <AuthButton />
             </header>
             <main className="min-w-0 flex-1 px-3 py-5 sm:px-6 sm:py-8">
               {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
