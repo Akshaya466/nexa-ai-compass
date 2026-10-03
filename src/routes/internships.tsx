@@ -168,7 +168,7 @@ function GmailUpdatesPanel({ signedIn }: { signedIn: boolean }) {
         <div className="flex flex-col items-center gap-2 py-8 text-center">
           <Mail className="size-7 text-muted-foreground/50" />
           <p className="text-sm text-muted-foreground">
-            {"reconnectRequired" in data && data.reconnectRequired
+            {data && "reconnectRequired" in data && data.reconnectRequired
               ? "Your Gmail access needs to be renewed."
               : "Connect Gmail to see internship emails here."}
           </p>
