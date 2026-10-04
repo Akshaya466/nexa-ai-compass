@@ -205,22 +205,6 @@ function ProjectsPage() {
         description="Each project carries one next step, so you always know what to open first."
       />
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <StatTile icon={FolderKanban} label="Total" value={`${projects.length}`} />
-        <StatTile
-          icon={Wrench}
-          label="Active"
-          value={`${projects.filter((p) => p.status !== "Shipped").length}`}
-          hint="Being built now"
-        />
-        <StatTile
-          icon={Rocket}
-          label="Shipped"
-          value={`${projects.filter((p) => p.status === "Shipped").length}`}
-          hint="Ready to show"
-        />
-      </div>
-
       <div className="panel flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
         <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -490,7 +474,6 @@ function ProjectCard({
       {project.description && (
         <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{project.description}</p>
       )}
-      <ProgressBar value={project.progress} className="mt-3" />
       {project.next_step && (
         <p className="mt-3 text-xs text-foreground/80">Next step · {project.next_step}</p>
       )}

@@ -164,16 +164,6 @@ function FilesPage() {
         description="Upload project assets and internship documents. Only you can open them."
       />
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <StatTile icon={FileText} label="Files" value={`${files.length}`} />
-        <StatTile
-          icon={Upload}
-          label="Project files"
-          value={`${files.filter((f) => f.folder === "projects").length}`}
-        />
-        <StatTile icon={Download} label="Storage used" value={formatSize(total)} />
-      </div>
-
       {status ? <p className="text-xs text-muted-foreground">{status}</p> : null}
 
       <div className="grid gap-4 xl:grid-cols-2">

@@ -116,48 +116,20 @@ function Dashboard() {
         description={
           loading
             ? "Loading your latest routine, courses and projects…"
-            : `${doneTasks} of ${totalTasks} routine tasks done today, ${activeCourses.length} active courses and ${activeProjects.length} projects in flight.`
+            : "Your routine, courses and projects at a glance."
         }
       />
-
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatTile
-          icon={CalendarCheck}
-          label="Routine today"
-          value={routineQuery.isLoading ? "—" : `${completion}%`}
-          hint={`${doneTasks}/${totalTasks} tasks complete`}
-        />
-        <StatTile
-          icon={GraduationCap}
-          label="Active courses"
-          value={coursesQuery.isLoading ? "—" : `${activeCourses.length}`}
-          hint={`${avgProgress}% average progress`}
-        />
-        <StatTile
-          icon={Rocket}
-          label="Active projects"
-          value={projectsQuery.isLoading ? "—" : `${activeProjects.length}`}
-          hint="Currently building"
-        />
-        <StatTile
-          icon={CheckCircle2}
-          label="Shipped projects"
-          value={projectsQuery.isLoading ? "—" : `${shippedProjects.length}`}
-          hint="Completed and live"
-        />
-      </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         <Panel
           title="Today's routine"
-          hint={routineQuery.isLoading ? "Loading…" : `${completion}% complete`}
+          hint={routineQuery.isLoading ? "Loading…" : undefined}
           action={
             <Link to="/routine" className="shrink-0 text-xs font-medium text-primary">
               Open →
             </Link>
           }
         >
-          <ProgressBar value={completion} />
           <div className="mt-3">
             {routineQuery.isLoading ? (
               <Rows />
@@ -229,7 +201,7 @@ function Dashboard() {
 
       <Panel
         title="Recent courses"
-        hint={coursesQuery.isLoading ? "Loading…" : `${avgProgress}% average progress`}
+        hint={coursesQuery.isLoading ? "Loading…" : undefined}
         action={
           <Link to="/learning" className="shrink-0 text-xs font-medium text-primary">
             All courses →
@@ -253,11 +225,7 @@ function Dashboard() {
                       {course.platform ?? "Self-paced"}
                     </p>
                   </div>
-                  <span className="shrink-0 font-display text-sm font-semibold text-primary">
-                    {course.progress}%
-                  </span>
                 </div>
-                <ProgressBar value={course.progress} className="mt-3" />
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   <StatusBadge status={course.status} />
                   {course.category && <Tag>{course.category}</Tag>}
@@ -271,11 +239,7 @@ function Dashboard() {
       <div className="grid gap-4 xl:grid-cols-2">
         <Panel
           title="Recent projects"
-          hint={
-            projectsQuery.isLoading
-              ? "Loading…"
-              : `${activeProjects.length} active · ${shippedProjects.length} shipped`
-          }
+hint={projectsQuery.isLoading ? "Loading…" : undefined}
           action={
             <Link to="/projects" className="shrink-0 text-xs font-medium text-primary">
               All projects →
@@ -301,7 +265,6 @@ function Dashboard() {
                       {project.description}
                     </p>
                   )}
-                  <ProgressBar value={project.progress} className="mt-3" />
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     {project.tech_stack.map((s: string) => (
                       <Tag key={s}>{s}</Tag>

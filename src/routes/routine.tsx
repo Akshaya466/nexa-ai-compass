@@ -196,21 +196,6 @@ function RoutinePage() {
         </Button>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <StatTile icon={CalendarCheck} label="Completion" value={`${completion}%`} />
-        <StatTile icon={CheckCircle2} label="Done" value={`${done}`} hint="Tasks completed" />
-        <StatTile
-          icon={ListTodo}
-          label="Remaining"
-          value={`${tasks.length - done}`}
-          hint="Still open"
-        />
-      </div>
-
-      <Panel title="Progress" hint={date === todayISO() ? "Live for today" : date}>
-        <ProgressBar value={completion} label="Routine completion" />
-      </Panel>
-
       {needsAuth ? (
         <Panel title="Sign in required">
           <p className="text-sm text-muted-foreground">
@@ -238,7 +223,7 @@ function RoutinePage() {
       ) : (
         <div className="grid gap-4 lg:grid-cols-3">
           {Object.entries(groups).map(([label, items]) => (
-            <Panel key={label} title={label} hint={`${items.length} blocks`}>
+            <Panel key={label} title={label} >
               {items.length ? (
                 <ol className="relative space-y-1">
                   {items.map((task) => (
