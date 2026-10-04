@@ -2,9 +2,9 @@ import { useState, type FormEvent } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ExternalLink, Newspaper, Search, TrendingUp } from "lucide-react";
+import { ExternalLink, Search } from "lucide-react";
 
-import { Panel, StatTile, Tag } from "@/components/nexa/primitives";
+import { Panel, Tag } from "@/components/nexa/primitives";
 import { PageHeader } from "@/components/layout/page-header";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchTrendingNews, type NewsArticle } from "@/lib/news.functions";
@@ -63,7 +63,6 @@ function TrendingPage() {
 
   const articles = newsQuery.data?.articles ?? [];
   const error = newsQuery.data?.error ?? (newsQuery.error ? (newsQuery.error as Error).message : null);
-  const sources = new Set(articles.map((a) => a.source)).size;
 
   const onSearch = (e: FormEvent) => {
     e.preventDefault();
@@ -79,10 +78,6 @@ function TrendingPage() {
         description="Live headlines on the technology and AI topics you follow."
       />
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <StatTile icon={Newspaper} label="Articles" value={`${articles.length}`} hint={topic} />
-        <StatTile icon={TrendingUp} label="Sources" value={`${sources}`} hint="Publishers" />
-      </div>
 
       <div className="space-y-3">
         <div className="flex flex-wrap gap-2">
