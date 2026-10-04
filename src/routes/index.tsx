@@ -2,19 +2,16 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarCheck, CheckCircle2, GraduationCap, Rocket } from "lucide-react";
 
-import { InternshipCard, RecommendationCard } from "@/components/nexa/cards";
-import { Panel, StatTile, StatusBadge, Tag } from "@/components/nexa/primitives";
+import { RecommendationCard } from "@/components/nexa/cards";
+import { Panel, StatusBadge, Tag } from "@/components/nexa/primitives";
 import { PageHeader } from "@/components/layout/page-header";
-import { ProgressBar } from "@/components/ui/progress-bar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getRecommendations } from "@/services/nexa";
 import { listCourses, type CourseRow } from "@/services/courses";
 import { listInternships, type InternshipRow } from "@/services/internships";
 import { listProjects, type ProjectRow } from "@/services/projects";
 import {
-  completionPercent,
   listTasks,
-  shortTime,
   todayISO,
   type RoutineTaskRow,
 } from "@/services/routine";
@@ -30,6 +27,8 @@ export const Route = createFileRoute("/")({
         content:
           "Nexa brings your daily routine, courses, projects, internships and AI recommendations into one calm dashboard for CSE students.",
       },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { property: "og:title", content: "Nexa — Your AI Student Command Center" },
       {
         property: "og:description",
@@ -90,19 +89,8 @@ function Dashboard() {
   const internships: InternshipRow[] = (internshipsQuery.data ?? []).slice(0, 3);
   const recs = getRecommendations();
 
-  const totalTasks = tasks.length;
-  const doneTasks = tasks.filter((t) => t.completed).length;
-  const completion = completionPercent(tasks);
-
-  const activeCourses = courses.filter((c) => c.status !== "Completed");
-  const avgProgress =
-    courses.length === 0
-      ? 0
-      : Math.round(courses.reduce((sum, c) => sum + (c.progress ?? 0), 0) / courses.length);
   const recentCourses = courses.slice(0, 6);
 
-  const activeProjects = projects.filter((p) => p.status !== "Shipped");
-  const shippedProjects = projects.filter((p) => p.status === "Shipped");
   const recentProjects = projects.slice(0, 4);
   const name = profileQuery.data?.name ?? "Student";
 
@@ -113,51 +101,36 @@ function Dashboard() {
       <PageHeader
         eyebrow="Dashboard"
         title={`Welcome back, ${name}`}
-        description={
-          loading
-            ? "Loading your latest routine, courses and projects…"
-            : `${doneTasks} of ${totalTasks} routine tasks done today, ${activeCourses.length} active courses and ${activeProjects.length} projects in flight.`
-        }
+        description={loading ? "Loading your latest routine, courses and projects…" : undefined}
       />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatTile
-          icon={CalendarCheck}
-          label="Routine today"
-          value={routineQuery.isLoading ? "—" : `${completion}%`}
-          hint={`${doneTasks}/${totalTasks} tasks complete`}
-        />
-        <StatTile
-          icon={GraduationCap}
-          label="Active courses"
-          value={coursesQuery.isLoading ? "—" : `${activeCourses.length}`}
-          hint={`${avgProgress}% average progress`}
-        />
-        <StatTile
-          icon={Rocket}
-          label="Active projects"
-          value={projectsQuery.isLoading ? "—" : `${activeProjects.length}`}
-          hint="Currently building"
-        />
-        <StatTile
-          icon={CheckCircle2}
-          label="Shipped projects"
-          value={projectsQuery.isLoading ? "—" : `${shippedProjects.length}`}
-          hint="Completed and live"
-        />
+        {[
+          { icon: CalendarCheck, label: "Routine today" },
+          { icon: GraduationCap, label: "Active courses" },
+          { icon: Rocket, label: "Active projects", hint: "Currently building" },
+          { icon: CheckCircle2, label: "Shipped projects", hint: "Completed and live" },
+        ].map(({ icon: Icon, label, hint }) => (
+          <div key={label} className="panel hover-lift p-4 sm:p-5">
+            <div className="flex items-center gap-2 text-muted-foreground">
+              <Icon className="size-4 shrink-0 text-primary" />
+              <span className="min-w-0 truncate text-xs uppercase tracking-[0.14em]">{label}</span>
+            </div>
+            {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
+          </div>
+        ))}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         <Panel
           title="Today's routine"
-          hint={routineQuery.isLoading ? "Loading…" : `${completion}% complete`}
+          hint={routineQuery.isLoading ? "Loading…" : undefined}
           action={
             <Link to="/routine" className="shrink-0 text-xs font-medium text-primary">
               Open →
             </Link>
           }
         >
-          <ProgressBar value={completion} />
           <div className="mt-3">
             {routineQuery.isLoading ? (
               <Rows />
@@ -184,9 +157,6 @@ function Dashboard() {
                     </span>
                     <span className="min-w-0">
                       <span className="flex flex-wrap items-center gap-2">
-                        {task.start_time && (
-                          <span className="text-xs text-muted-foreground">
-                            {shortTime(task.start_time)}
                           </span>
                         )}
                         {task.category && <Tag>{task.category}</Tag>}
@@ -221,7 +191,11 @@ function Dashboard() {
         >
           <div className="grid gap-3">
             {recs.map((rec) => (
-              <RecommendationCard key={rec.id} rec={rec} />
+              <RecommendationCard key={rec.id} rec={{
+                ...rec,
+                title: rec.id === "a1" ? "Protect your build block" : rec.id === "a4" ? "Keep the evening journal" : rec.title,
+                body: rec.id === "a1" ? "Prioritize your Nexa coding tasks during your build block." : rec.id === "a2" ? "Orbit Systems' online assessment leans on range queries. An NPTEL lesson closes that gap." : rec.body,
+              }} />
             ))}
           </div>
         </Panel>
@@ -229,7 +203,7 @@ function Dashboard() {
 
       <Panel
         title="Recent courses"
-        hint={coursesQuery.isLoading ? "Loading…" : `${avgProgress}% average progress`}
+        hint={coursesQuery.isLoading ? "Loading…" : undefined}
         action={
           <Link to="/learning" className="shrink-0 text-xs font-medium text-primary">
             All courses →
@@ -253,11 +227,7 @@ function Dashboard() {
                       {course.platform ?? "Self-paced"}
                     </p>
                   </div>
-                  <span className="shrink-0 font-display text-sm font-semibold text-primary">
-                    {course.progress}%
-                  </span>
                 </div>
-                <ProgressBar value={course.progress} className="mt-3" />
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   <StatusBadge status={course.status} />
                   {course.category && <Tag>{course.category}</Tag>}
@@ -271,11 +241,7 @@ function Dashboard() {
       <div className="grid gap-4 xl:grid-cols-2">
         <Panel
           title="Recent projects"
-          hint={
-            projectsQuery.isLoading
-              ? "Loading…"
-              : `${activeProjects.length} active · ${shippedProjects.length} shipped`
-          }
+          hint={projectsQuery.isLoading ? "Loading…" : undefined}
           action={
             <Link to="/projects" className="shrink-0 text-xs font-medium text-primary">
               All projects →
@@ -301,7 +267,6 @@ function Dashboard() {
                       {project.description}
                     </p>
                   )}
-                  <ProgressBar value={project.progress} className="mt-3" />
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     {project.tech_stack.map((s: string) => (
                       <Tag key={s}>{s}</Tag>
@@ -329,7 +294,22 @@ function Dashboard() {
           ) : (
             <div className="grid gap-3">
               {internships.map((item) => (
-                <InternshipCard key={item.id} item={item} />
+                <article key={item.id} className="panel hover-lift p-4">
+                  <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
+                    <div className="min-w-0">
+                      <h3 className="truncate text-sm font-semibold">{item.role}</h3>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {[item.company, item.location ?? item.mode].filter(Boolean).join(" · ")}
+                      </p>
+                    </div>
+                    <StatusBadge status={item.status} />
+                  </div>
+                  {item.skills.length > 0 && (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {item.skills.map((skill) => <Tag key={skill}>{skill}</Tag>)}
+                    </div>
+                  )}
+                </article>
               ))}
             </div>
           )}
