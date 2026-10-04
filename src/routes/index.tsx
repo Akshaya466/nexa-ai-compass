@@ -157,8 +157,6 @@ function Dashboard() {
                     </span>
                     <span className="min-w-0">
                       <span className="flex flex-wrap items-center gap-2">
-                          </span>
-                        )}
                         {task.category && <Tag>{task.category}</Tag>}
                         <Tag>{task.priority}</Tag>
                       </span>
