@@ -55,29 +55,8 @@ function InternshipsPage() {
         description="Nexa scores each posting against the skills your courses and projects already prove."
       />
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <StatTile
-          icon={Briefcase}
-          label="Open roles"
-          value={query.isLoading ? "—" : `${all.length}`}
-        />
-        <StatTile
-          icon={Sparkles}
-          label="Best match"
-          value={query.isLoading ? "—" : `${best}%`}
-          hint={all.length ? "Top scored posting" : "No postings yet"}
-        />
-        <StatTile
-          icon={CalendarClock}
-          label="New postings"
-          value={query.isLoading ? "—" : `${all.filter((i) => i.status === "New").length}`}
-          hint="Waiting on your application"
-        />
-      </div>
-
       <Panel
         title="All openings"
-        hint={`${list.length} shown`}
         action={
           <div className="flex shrink-0 flex-wrap gap-1">
             {filters.map((f) => (

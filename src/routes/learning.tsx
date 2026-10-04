@@ -218,17 +218,6 @@ function LearningPage() {
         description="Every track you're running, with progress that updates status automatically."
       />
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <StatTile
-          icon={GraduationCap}
-          label="Courses"
-          value={`${courses.length}`}
-          hint={`${courses.filter((c) => c.status === "In Progress").length} in progress`}
-        />
-        <StatTile icon={Target} label="Average progress" value={`${avg}%`} />
-        <StatTile icon={Clock} label="Hours spent" value={`${hours}h`} hint="Across all tracks" />
-      </div>
-
       <div className="panel flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
         <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -488,12 +477,6 @@ function CourseCard({
           </p>
         </div>
         <StatusBadge status={course.status} />
-      </div>
-      <div className="mt-3 flex items-center gap-3">
-        <ProgressBar value={course.progress} className="min-w-0 flex-1" />
-        <span className="shrink-0 font-display text-sm font-semibold text-primary">
-          {course.progress}%
-        </span>
       </div>
       {course.next_lesson && (
         <p className="mt-3 text-xs text-muted-foreground">Next · {course.next_lesson}</p>
