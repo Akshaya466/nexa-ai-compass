@@ -101,7 +101,7 @@ function Dashboard() {
       <PageHeader
         eyebrow="Dashboard"
         title={`Welcome back, ${name}`}
-        description={loading ? "Loading your latest routine, courses and projects…" : undefined}
+        description={loading ? "Loading your latest routine, courses and projects…" : ""}
       />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -124,7 +124,7 @@ function Dashboard() {
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         <Panel
           title="Today's routine"
-          hint={routineQuery.isLoading ? "Loading…" : undefined}
+          hint={routineQuery.isLoading ? "Loading…" : ""}
           action={
             <Link to="/routine" className="shrink-0 text-xs font-medium text-primary">
               Open →
@@ -201,7 +201,7 @@ function Dashboard() {
 
       <Panel
         title="Recent courses"
-        hint={coursesQuery.isLoading ? "Loading…" : undefined}
+        hint={coursesQuery.isLoading ? "Loading…" : ""}
         action={
           <Link to="/learning" className="shrink-0 text-xs font-medium text-primary">
             All courses →
@@ -239,7 +239,7 @@ function Dashboard() {
       <div className="grid gap-4 xl:grid-cols-2">
         <Panel
           title="Recent projects"
-          hint={projectsQuery.isLoading ? "Loading…" : undefined}
+          hint={projectsQuery.isLoading ? "Loading…" : ""}
           action={
             <Link to="/projects" className="shrink-0 text-xs font-medium text-primary">
               All projects →
