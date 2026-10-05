@@ -1,10 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarCheck, Check, CheckCircle2, Clock, ListTodo, Pencil, Plus, Trash2 } from "lucide-react";
+import { Check, Clock, Pencil, Plus, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
-import { Panel, StatTile, Tag } from "@/components/nexa/primitives";
+import { Panel, Tag } from "@/components/nexa/primitives";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,7 +17,6 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ProgressBar } from "@/components/ui/progress-bar";
 import {
   Select,
   SelectContent,
@@ -33,7 +32,6 @@ import {
   TASK_CATEGORIES,
   TASK_PRIORITIES,
   bucketOf,
-  completionPercent,
   createTask,
   deleteTask,
   listTasks,
@@ -92,9 +90,6 @@ function RoutinePage() {
   });
 
   const tasks = tasksQuery.data ?? [];
-  const completion = completionPercent(tasks);
-  const done = tasks.filter((t) => t.completed).length;
-
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: ["routine_tasks", date] });
 
@@ -223,7 +218,7 @@ function RoutinePage() {
       ) : (
         <div className="grid gap-4 lg:grid-cols-3">
           {Object.entries(groups).map(([label, items]) => (
-            <Panel key={label} title={label} >
+            <Panel key={label} title={label}>
               {items.length ? (
                 <ol className="relative space-y-1">
                   {items.map((task) => (
