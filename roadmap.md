@@ -1,0 +1,3 @@
+- [ ] Update Daily Routine to group tasks by the specified four start-time ranges and display ranges and 12-hour times.
+- [ ] Simplify Dashboard to Welcome, Today's Focus, Continue, and Internship Spotlight using only authenticated real data.
+- [ ] Verify the two page updates and confirm no unrelated areas changed.

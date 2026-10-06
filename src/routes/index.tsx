@@ -1,25 +1,15 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarCheck, CheckCircle2, GraduationCap, Rocket } from "lucide-react";
 
-import { InternshipCard, RecommendationCard } from "@/components/nexa/cards";
-import { Panel, StatTile, StatusBadge, Tag } from "@/components/nexa/primitives";
+import { InternshipCard } from "@/components/nexa/cards";
+import { Panel, StatusBadge } from "@/components/nexa/primitives";
 import { PageHeader } from "@/components/layout/page-header";
-import { ProgressBar } from "@/components/ui/progress-bar";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getRecommendations } from "@/services/nexa";
 import { listCourses, type CourseRow } from "@/services/courses";
-import { listInternships, type InternshipRow } from "@/services/internships";
+import { listInternships } from "@/services/internships";
 import { listProjects, type ProjectRow } from "@/services/projects";
-import {
-  completionPercent,
-  listTasks,
-  shortTime,
-  todayISO,
-  type RoutineTaskRow,
-} from "@/services/routine";
-import { supabase } from "@/integrations/supabase/client";
-import { cn } from "@/lib/utils";
+import { listTasks, shortTime, todayISO, type RoutineTaskRow } from "@/services/routine";
+import { getProfile } from "@/services/profile";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -27,51 +17,65 @@ export const Route = createFileRoute("/")({
       { title: "Nexa — Your AI Student Command Center" },
       {
         name: "description",
-        content:
-          "Nexa brings your daily routine, courses, projects, internships and AI recommendations into one calm dashboard for CSE students.",
+        content: "A focused daily command center for your routine, learning, projects and internship opportunities.",
       },
       { property: "og:title", content: "Nexa — Your AI Student Command Center" },
       {
         property: "og:description",
-        content: "Routine, courses, projects and internships in one AI-guided dashboard.",
+        content: "Your daily focus, latest active learning or project, and internship spotlight.",
       },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: Dashboard,
 });
 
-function Empty({ children }: { children: string }) {
-  return <p className="py-6 text-center text-xs text-muted-foreground">{children}</p>;
+type ContinueItem =
+  | { kind: "course"; title: string; detail: string | null; status: CourseRow["status"]; updatedAt: string }
+  | { kind: "project"; title: string; detail: string | null; status: ProjectRow["status"]; updatedAt: string };
+
+function mostRecentlyActive(courses: CourseRow[], projects: ProjectRow[]): ContinueItem | null {
+  const candidates: ContinueItem[] = [
+    ...courses
+      .filter((course) => course.status !== "Completed")
+      .map((course) => ({
+        kind: "course" as const,
+        title: course.title,
+        detail: course.next_lesson || course.platform,
+        status: course.status,
+        updatedAt: course.updated_at,
+      })),
+    ...projects
+      .filter((project) => project.status !== "Shipped")
+      .map((project) => ({
+        kind: "project" as const,
+        title: project.name,
+        detail: project.description,
+        status: project.status,
+        updatedAt: project.updated_at,
+      })),
+  ];
+  candidates.sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+  return candidates[0] ?? null;
 }
 
-function Rows({ count = 3 }: { count?: number }) {
+function Empty({ children }: { children: string }) {
+  return <p className="py-6 text-center text-sm text-muted-foreground">{children}</p>;
+}
+
+function LoadingRows() {
   return (
     <div className="grid gap-3">
-      {Array.from({ length: count }).map((_, i) => (
-        <Skeleton key={i} className="h-20 w-full rounded-xl" />
-      ))}
+      <Skeleton className="h-16 w-full rounded-xl" />
+      <Skeleton className="h-16 w-full rounded-xl" />
     </div>
   );
 }
 
 function Dashboard() {
   const today = todayISO();
-
-  const profileQuery = useQuery({
-    queryKey: ["profile"],
-    retry: false,
-    queryFn: async () => {
-      const { data: auth } = await supabase.auth.getUser();
-      if (!auth.user) return null;
-      const { data } = await supabase
-        .from("profiles")
-        .select("name, streak, focus_hours")
-        .eq("id", auth.user.id)
-        .maybeSingle();
-      return data ?? null;
-    },
-  });
-
+  const profileQuery = useQuery({ queryKey: ["profile"], queryFn: getProfile, retry: false });
   const routineQuery = useQuery({
     queryKey: ["routine_tasks", today],
     queryFn: () => listTasks(today),
@@ -84,253 +88,93 @@ function Dashboard() {
     queryFn: listInternships,
     retry: false,
   });
-  const tasks: RoutineTaskRow[] = routineQuery.data ?? [];
-  const courses: CourseRow[] = coursesQuery.data ?? [];
-  const projects: ProjectRow[] = projectsQuery.data ?? [];
-  const internships: InternshipRow[] = (internshipsQuery.data ?? []).slice(0, 3);
-  const recs = getRecommendations();
 
-  const totalTasks = tasks.length;
-  const doneTasks = tasks.filter((t) => t.completed).length;
-  const completion = completionPercent(tasks);
-
-  const activeCourses = courses.filter((c) => c.status !== "Completed");
-  const avgProgress =
-    courses.length === 0
-      ? 0
-      : Math.round(courses.reduce((sum, c) => sum + (c.progress ?? 0), 0) / courses.length);
-  const recentCourses = courses.slice(0, 6);
-
-  const activeProjects = projects.filter((p) => p.status !== "Shipped");
-  const shippedProjects = projects.filter((p) => p.status === "Shipped");
-  const recentProjects = projects.slice(0, 4);
-  const name = profileQuery.data?.name ?? "Student";
-
-  const loading = routineQuery.isLoading || coursesQuery.isLoading || projectsQuery.isLoading;
+  const focusTasks = [...(routineQuery.data ?? [])]
+    .sort(
+      (a, b) =>
+        Number(a.completed) - Number(b.completed) ||
+        (a.start_time ?? "99:99").localeCompare(b.start_time ?? "99:99"),
+    )
+    .slice(0, 3);
+  const continueItem = mostRecentlyActive(coursesQuery.data ?? [], projectsQuery.data ?? []);
+  const internships = (internshipsQuery.data ?? []).slice(0, 2);
+  const name = profileQuery.data?.name?.trim();
 
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Dashboard"
-        title={`Welcome back, ${name}`}
-        description={
-          loading
-            ? "Loading your latest routine, courses and projects…"
-            : "Your routine, courses and projects at a glance."
-        }
+        eyebrow="Welcome"
+        title={name ? `Welcome back, ${name}` : "Welcome back"}
+        description="Here's what's important today."
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatTile
-          icon={CalendarCheck}
-          label="Routine today"
-          value={routineQuery.isLoading ? "—" : `${completion}%`}
-          hint={`${doneTasks}/${totalTasks} tasks complete`}
-        />
-        <StatTile
-          icon={GraduationCap}
-          label="Active courses"
-          value={coursesQuery.isLoading ? "—" : `${activeCourses.length}`}
-          hint={`${avgProgress}% average progress`}
-        />
-        <StatTile
-          icon={Rocket}
-          label="Active projects"
-          value={projectsQuery.isLoading ? "—" : `${activeProjects.length}`}
-          hint="Currently building"
-        />
-        <StatTile
-          icon={CheckCircle2}
-          label="Shipped projects"
-          value={projectsQuery.isLoading ? "—" : `${shippedProjects.length}`}
-          hint="Completed and live"
-        />
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-        <Panel
-          title="Today's routine"
-          hint={routineQuery.isLoading ? "Loading…" : `${completion}% complete`}
-          action={
-            <Link to="/routine" className="shrink-0 text-xs font-medium text-primary">
-              Open →
-            </Link>
-          }
-        >
-          <ProgressBar value={completion} />
-          <div className="mt-3">
-            {routineQuery.isLoading ? (
-              <Rows />
-            ) : routineQuery.isError ? (
-              <Empty>Sign in to see today's routine.</Empty>
-            ) : tasks.length === 0 ? (
-              <Empty>No tasks planned for today yet.</Empty>
-            ) : (
-              <ol className="space-y-1">
-                {tasks.map((task) => (
-                  <li
-                    key={task.id}
-                    className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 rounded-xl px-2 py-3"
-                  >
-                    <span
-                      className={cn(
-                        "mt-0.5 grid size-5 shrink-0 place-items-center rounded-md border",
-                        task.completed
-                          ? "border-primary bg-primary text-primary-foreground"
-                          : "border-border",
-                      )}
-                    >
-                      {task.completed && <CheckCircle2 className="size-3.5" />}
-                    </span>
-                    <span className="min-w-0">
-                      <span className="flex flex-wrap items-center gap-2">
-                        {task.start_time && (
-                          <span className="text-xs text-muted-foreground">
-                            {shortTime(task.start_time)}
-                          </span>
-                        )}
-                        {task.category && <Tag>{task.category}</Tag>}
-                        <Tag>{task.priority}</Tag>
-                      </span>
-                      <span
-                        className={cn(
-                          "mt-1 block text-sm",
-                          task.completed
-                            ? "text-muted-foreground line-through"
-                            : "text-foreground",
-                        )}
-                      >
-                        {task.task_name}
-                      </span>
-                    </span>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </div>
-        </Panel>
-
-        <Panel
-          title="AI recommendations"
-          hint="Generated from your routine and goals"
-          action={
-            <Link to="/chat" className="shrink-0 text-xs font-medium text-primary">
-              Ask Nexa →
-            </Link>
-          }
-        >
-          <div className="grid gap-3">
-            {recs.map((rec) => (
-              <RecommendationCard key={rec.id} rec={rec} />
-            ))}
-          </div>
-        </Panel>
-      </div>
-
-      <Panel
-        title="Recent courses"
-        hint={coursesQuery.isLoading ? "Loading…" : `${avgProgress}% average progress`}
-        action={
-          <Link to="/learning" className="shrink-0 text-xs font-medium text-primary">
-            All courses →
-          </Link>
-        }
-      >
-        {coursesQuery.isLoading ? (
-          <Rows />
-        ) : coursesQuery.isError ? (
-          <Empty>Sign in to see your courses.</Empty>
-        ) : recentCourses.length === 0 ? (
-          <Empty>No courses yet — add your first one on the Learning page.</Empty>
+      <Panel title="Today's Focus" action={<Link to="/routine" className="text-xs font-medium text-primary">Open routine →</Link>}>
+        {routineQuery.isLoading ? (
+          <LoadingRows />
+        ) : routineQuery.isError ? (
+          <Empty>Sign in to see today's tasks.</Empty>
+        ) : focusTasks.length === 0 ? (
+          <Empty>No tasks planned for today.</Empty>
         ) : (
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {recentCourses.map((course) => (
-              <article key={course.id} className="panel hover-lift p-4">
-                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
-                  <div className="min-w-0">
-                    <h3 className="truncate text-sm font-semibold">{course.title}</h3>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {course.platform ?? "Self-paced"}
-                    </p>
-                  </div>
-                  <span className="shrink-0 font-display text-sm font-semibold text-primary">
-                    {course.progress}%
-                  </span>
-                </div>
-                <ProgressBar value={course.progress} className="mt-3" />
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <StatusBadge status={course.status} />
-                  {course.category && <Tag>{course.category}</Tag>}
-                </div>
-              </article>
+          <ul className="divide-y divide-border">
+            {focusTasks.map((task: RoutineTaskRow) => (
+              <li key={task.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3 first:pt-0 last:pb-0">
+                <span className="text-sm font-medium">{task.task_name}</span>
+                <span className="text-xs text-muted-foreground">
+                  {task.start_time ? shortTime(task.start_time) : "Time not set"}
+                  {task.end_time ? `–${shortTime(task.end_time)}` : ""}
+                </span>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
       </Panel>
 
       <div className="grid gap-4 xl:grid-cols-2">
-        <Panel
-          title="Recent projects"
-          hint={
-            projectsQuery.isLoading
-              ? "Loading…"
-              : `${activeProjects.length} active · ${shippedProjects.length} shipped`
-          }
-          action={
-            <Link to="/projects" className="shrink-0 text-xs font-medium text-primary">
-              All projects →
-            </Link>
-          }
-        >
-          {projectsQuery.isLoading ? (
-            <Rows />
-          ) : projectsQuery.isError ? (
-            <Empty>Sign in to see your projects.</Empty>
-          ) : recentProjects.length === 0 ? (
-            <Empty>No projects yet — start one on the Projects page.</Empty>
+        <Panel title="Continue">
+          {coursesQuery.isLoading || projectsQuery.isLoading ? (
+            <LoadingRows />
+          ) : coursesQuery.isError || projectsQuery.isError ? (
+            <Empty>Sign in to see your latest course or project.</Empty>
+          ) : !continueItem ? (
+            <Empty>No active course or project to continue.</Empty>
           ) : (
-            <div className="grid gap-3">
-              {recentProjects.map((project) => (
-                <article key={project.id} className="panel hover-lift p-4">
-                  <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
-                    <h3 className="min-w-0 truncate text-sm font-semibold">{project.name}</h3>
-                    <StatusBadge status={project.status} />
-                  </div>
-                  {project.description && (
-                    <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-                      {project.description}
-                    </p>
-                  )}
-                  <ProgressBar value={project.progress} className="mt-3" />
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
-                    {project.tech_stack.map((s: string) => (
-                      <Tag key={s}>{s}</Tag>
-                    ))}
-                  </div>
-                </article>
-              ))}
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold">{continueItem.title}</p>
+                {continueItem.detail && (
+                  <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{continueItem.detail}</p>
+                )}
+                <div className="mt-3 flex items-center gap-2">
+                  <StatusBadge status={continueItem.status} />
+                  <span className="text-xs text-muted-foreground">
+                    {continueItem.kind === "course" ? "Course" : "Project"}
+                  </span>
+                </div>
+              </div>
+              <Link
+                to={continueItem.kind === "course" ? "/learning" : "/projects"}
+                className="shrink-0 text-xs font-medium text-primary"
+              >
+                Continue →
+              </Link>
             </div>
           )}
         </Panel>
 
         <Panel
-          title="Recent internship opportunities"
-          hint="Ranked by skill match"
-          action={
-            <Link to="/internships" className="shrink-0 text-xs font-medium text-primary">
-              All roles →
-            </Link>
-          }
+          title="Internship Spotlight"
+          action={<Link to="/internships" className="text-xs font-medium text-primary">Open internships →</Link>}
         >
           {internshipsQuery.isLoading ? (
-            <Rows />
+            <LoadingRows />
+          ) : internshipsQuery.isError ? (
+            <Empty>Sign in to see your internship opportunities.</Empty>
           ) : internships.length === 0 ? (
             <Empty>No internship opportunities found yet.</Empty>
           ) : (
             <div className="grid gap-3">
-              {internships.map((item) => (
-                <InternshipCard key={item.id} item={item} />
-              ))}
+              {internships.map((item) => <InternshipCard key={item.id} item={item} />)}
             </div>
           )}
         </Panel>
