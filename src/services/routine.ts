@@ -43,12 +43,41 @@ export const todayISO = () => {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 };
 
-/** "13:30:00" -> "13:30" */
-export const shortTime = (t: string | null) => (t ? t.slice(0, 5) : "");
+/** Daily sections and their exact start-time ranges. */
+export const ROUTINE_BUCKETS = [
+  { name: "Late Night", range: "12:00 AM–4:59 AM" },
+  { name: "Morning", range: "5:00 AM–11:59 AM" },
+  { name: "Afternoon", range: "12:00 PM–4:59 PM" },
+  { name: "Evening", range: "5:00 PM–11:59 PM" },
+] as const;
 
-export function bucketOf(task: RoutineTaskRow): "Morning" | "Afternoon" | "Evening" {
-  const hour = Number((task.start_time ?? "09:00").slice(0, 2));
-  return hour < 12 ? "Morning" : hour < 17 ? "Afternoon" : "Evening";
+export type RoutineBucket = (typeof ROUTINE_BUCKETS)[number]["name"];
+
+/** Formats a database time such as "13:30:00" as "1:30 PM". */
+export const shortTime = (t: string | null) => {
+  if (!t) return "";
+  const [hoursText, minutes] = t.slice(0, 5).split(":");
+  const hours = Number(hoursText);
+  if (!Number.isInteger(hours) || hours < 0 || hours > 23 || !minutes) return t.slice(0, 5);
+  return `${hours % 12 || 12}:${minutes} ${hours < 12 ? "AM" : "PM"}`;
+};
+
+/** Keeps the stored 24-hour value intact for native time inputs. */
+export const timeInputValue = (t: string | null) => (t ? t.slice(0, 5) : "");
+
+export function bucketOf(task: RoutineTaskRow): RoutineBucket {
+  const startTime = task.start_time ?? "09:00";
+  const [hoursText, minutesText] = startTime.slice(0, 5).split(":");
+  const hours = Number(hoursText);
+  const minutes = Number(minutesText);
+  const timeOfDay = Number.isInteger(hours) && Number.isInteger(minutes)
+    ? hours * 60 + minutes
+    : 9 * 60;
+
+  if (timeOfDay < 5 * 60) return "Late Night";
+  if (timeOfDay < 12 * 60) return "Morning";
+  if (timeOfDay < 17 * 60) return "Afternoon";
+  return "Evening";
 }
 
 export const completionPercent = (tasks: RoutineTaskRow[]) =>

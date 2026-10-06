@@ -31,16 +31,19 @@ import { cn } from "@/lib/utils";
 import {
   TASK_CATEGORIES,
   TASK_PRIORITIES,
+  ROUTINE_BUCKETS,
   bucketOf,
   createTask,
   deleteTask,
   listTasks,
   setCompleted,
   shortTime,
+  timeInputValue,
   todayISO,
   updateTask,
   type RoutineTaskInput,
   type RoutineTaskRow,
+  type RoutineBucket,
   type TaskPriority,
 } from "@/services/routine";
 
@@ -129,11 +132,10 @@ function RoutinePage() {
   });
 
   const groups = useMemo(
-    () => ({
-      Morning: tasks.filter((t) => bucketOf(t) === "Morning"),
-      Afternoon: tasks.filter((t) => bucketOf(t) === "Afternoon"),
-      Evening: tasks.filter((t) => bucketOf(t) === "Evening"),
-    }),
+    () =>
+      Object.fromEntries(
+        ROUTINE_BUCKETS.map(({ name }) => [name, tasks.filter((task) => bucketOf(task) === name)]),
+      ) as Record<RoutineBucket, RoutineTaskRow[]>,
     [tasks],
   );
 
@@ -148,8 +150,8 @@ function RoutinePage() {
     setForm({
       task_name: task.task_name,
       task_date: task.task_date,
-      start_time: shortTime(task.start_time),
-      end_time: shortTime(task.end_time),
+      start_time: timeInputValue(task.start_time),
+      end_time: timeInputValue(task.end_time),
       category: task.category ?? "",
       priority: task.priority,
       completed: task.completed,
@@ -208,17 +210,19 @@ function RoutinePage() {
           </Button>
         </Panel>
       ) : tasksQuery.isLoading ? (
-        <div className="grid gap-4 lg:grid-cols-3">
-          {["a", "b", "c"].map((k) => (
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          {["a", "b", "c", "d"].map((k) => (
             <Panel key={k} title="Loading">
               <Skeleton className="h-24 w-full" />
             </Panel>
           ))}
         </div>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-3">
-          {Object.entries(groups).map(([label, items]) => (
-            <Panel key={label} title={label}>
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          {ROUTINE_BUCKETS.map(({ name, range }) => {
+            const items = groups[name];
+            return (
+            <Panel key={name} title={name} hint={range}>
               {items.length ? (
                 <ol className="relative space-y-1">
                   {items.map((task) => (
@@ -290,7 +294,8 @@ function RoutinePage() {
                 <p className="text-sm text-muted-foreground">Nothing scheduled.</p>
               )}
             </Panel>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -299,7 +304,7 @@ function RoutinePage() {
           <DialogHeader>
             <DialogTitle>{editing ? "Edit task" : "New task"}</DialogTitle>
             <DialogDescription>
-              Blocks are grouped into morning, afternoon and evening by start time.
+              Tasks are grouped into four daily periods by their start time.
             </DialogDescription>
           </DialogHeader>
 
