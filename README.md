@@ -1,109 +1,178 @@
-# Nexa AI Assistant
+Nexa — AI-Powered Student Assistant
 
-Build Nexa, a modern personal AI student assistant web app.
+Nexa is a personal AI-powered student assistant designed to help students organize their daily routines, learning, projects, internships, and personalized information in one place.
 
-Design
+The goal of Nexa is to reduce the effort required to manage different aspects of student life by providing a simple interface combined with AI-powered assistance.
 
-Premium black/dark theme
+✨ Features
+🤖 AI Chat
 
-Minimal, futuristic, clean UI
+Interact with Nexa using natural language to manage and access student information.
 
-White/gray text with one subtle accent color
+Add, update, and delete information through chat
+Get assistance with student-related tasks
+Interact with stored application data using natural language
+📅 Daily Routine
 
-Responsive desktop, tablet, and mobile design
+Manage daily activities and routines in one place.
 
-Modern cards, icons, badges, buttons, subtle animations
+Create daily tasks and routines
+Organize activities by time
+View upcoming activities
+Track planned tasks
+📚 Learning & Courses
 
-Left sidebar navigation
+Keep track of learning progress and courses.
 
-Pages
+Add courses
+Track course status
+Organize learning resources
+Manage completed and ongoing learning
+💻 Projects
 
-Dashboard
+Manage personal and academic projects.
 
-AI Chat
+Store project names and details
+Save project URLs
+Track project progress
+Keep project information organized
+💼 Internships
 
-Daily Routine
+Organize internship opportunities in one place.
 
-Learning / Courses
+Store internship information
+Track application details
+Manage internship status
+Keep relevant links and information accessible
+📰 Trending AI Topics
 
+Stay updated with current AI and technology news.
+
+Fetch recent AI-related news
+Display article information and sources
+Access original articles
+Keep the section updated with current information
+⚙️ User Settings
+
+Manage personal profile information and application preferences.
+
+🛠️ Tech Stack
+Technology	Purpose
+React	Frontend application
+TypeScript	Type-safe development
+Tailwind CSS	UI styling
+Supabase	Database and backend services
+Lovable	AI-assisted application development
+Vercel	Deployment
+GNews API	Latest AI and technology news
+🏗️ Application Structure
+Nexa
+├── Dashboard
+├── AI Chat
+├── Daily Routine
+├── Learning / Courses
+├── Projects
+├── Internships
+├── Trending Topics
+└── Settings
+
+The Dashboard acts as the central place where users can quickly access their important information without navigating through every section.
+
+🔐 Authentication & Data
+
+Nexa uses Supabase for application data and authentication.
+
+User-specific information is stored separately so that each user can manage their own:
+
+Routines
+Courses
 Projects
+Internship information
+Profile details
 
-Internships
+API credentials are handled through environment variables rather than being hardcoded into the application.
 
-Trending Topics
+🔌 APIs & Integrations
+GNews API
 
-Settings
+Nexa uses the GNews API to retrieve current news related to topics such as:
 
-Dashboard
+Artificial Intelligence
+Generative AI
+Machine Learning
+Large Language Models
+AI Agents
+AI Tools
+New AI Models
 
-Show:
+The API key should be stored securely as an environment variable.
 
-Today's routine and completion %
+GNEWS_API_KEY=your_api_key_here
 
-Active courses with simple progress bars
+Never commit API keys or other secrets to GitHub.
 
-Active projects
+🚀 Getting Started
+1. Clone the repository
+git clone <your-repository-url>
+cd nexa
+2. Install dependencies
+npm install
+3. Configure environment variables
 
-Recent internship opportunities
+Create a .env file and add the required credentials.
 
-AI recommendations
+GNEWS_API_KEY=your_api_key_here
 
-Important
+Add any required Supabase environment variables used by the project.
 
-Do NOT use any charts or diagrams anywhere.
-No bar charts, pie charts, donut charts, line graphs, analytics graphs, flowcharts, or visualizations.
-
-Use only:
-
-Cards
-
-Text
-
-Numbers
-
-Simple progress bars
-
-Checklists
-
-Timelines
-
-Status badges
-
-Tags
-
-AI recommendation cards
-
-AI Chat
-
-Create a modern ChatGPT-style interface with mock AI responses and suggested prompts. Keep it text/list/card based — no charts or diagrams.
-
-Data
-
-Use mock data only for now. Do not connect Gmail or external APIs.
-
-Structure the app so Supabase and AI APIs can be connected later, with separate UI, mock-data, and service layers.
-
-Use reusable components and keep the UI clean, premium, and uncluttered.
-
-The app should feel like a personal AI command center for a CSE student, not an analytics dashboard.
-
-This project was built with [Lovable](https://lovable.dev).
-
-## Build with Lovable
-
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/992701be-4b51-4f68-9bb9-48f9a99d7725).
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
-
-## Development
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
-
-```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
+4. Start the development server
 npm run dev
-```
+
+The application will be available at the local development URL shown in your terminal.
+
+📁 Environment Variables
+
+Do not commit .env files containing secrets.
+
+Example:
+
+GNEWS_API_KEY=
+SUPABASE_URL=
+SUPABASE_ANON_KEY=
+
+Use the environment variable names required by the current project configuration.
+
+🎯 Project Goals
+
+Nexa is designed around a simple idea:
+
+One intelligent workspace for managing student life.
+
+Instead of using separate applications for routines, courses, projects, internships, and learning resources, Nexa brings these activities together and adds an AI interface for easier interaction.
+
+🔮 Future Improvements
+
+Planned improvements include:
+
+More personalized AI assistance
+Smarter routine recommendations
+Improved internship discovery and organization
+Gmail-based internship email filtering
+Personalized learning recommendations
+AI-powered project assistance
+More integrations with student productivity tools
+Improved multi-user capabilities
+👩‍💻 Developer
+
+Akshaya Kumari
+
+B.E. Computer Science and Engineering
+Velammal College of Engineering and Technology
+
+Interested in Full-Stack Development, AI Applications, and Software Engineering.
+
+📄 License
+
+This project is currently developed as a personal/student project.
+
+License information can be added when the project is ready for public distribution.
