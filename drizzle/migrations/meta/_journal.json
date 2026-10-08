@@ -29,6 +29,13 @@
       "when": 1789529163692,
       "tag": "0003_add_primary_goal_to_profiles",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1791482308852,
+      "tag": "0004_secure_user_scoped_gmail_credentials",
+      "breakpoints": true
     }
   ]
 }
