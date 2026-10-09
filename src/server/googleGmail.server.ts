@@ -1,4 +1,8 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+import { decryptConnectionKey, encryptConnectionKey } from "@/server/connectionKeyCrypto";
+import type { Database } from "@/integrations/supabase/types";
 
 export const GOOGLE_GMAIL_CALLBACK = "https://nexa-ai-compass.vercel.app/oauth/gmail/return";
 export const GOOGLE_GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
@@ -9,6 +13,8 @@ export type GoogleGmailCredentials = {
   expires_at: number;
   email: string;
 };
+
+type UserSupabase = SupabaseClient<Database>;
 
 export type GoogleOAuthConfig = {
   clientId: string;
@@ -33,12 +39,65 @@ export class GoogleApiError extends Error {
   }
 }
 
+export async function loadGoogleGmailCredentials(
+  supabase: UserSupabase,
+  userId: string,
+): Promise<GoogleGmailCredentials | null> {
+  const { data, error } = await supabase
+    .from("app_user_connections")
+    .select("connection_key_ciphertext")
+    .eq("user_id", userId)
+    .eq("connector_id", "google_mail")
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+  const decrypted = decryptConnectionKey(data.connection_key_ciphertext);
+  return parseGoogleGmailCredentials(decrypted);
+}
+
+export async function saveGoogleGmailCredentials(
+  supabase: UserSupabase,
+  userId: string,
+  credentials: GoogleGmailCredentials,
+): Promise<void> {
+  const { error } = await supabase.from("app_user_connections").upsert(
+    {
+      user_id: userId,
+      connector_id: "google_mail",
+      connection_key_ciphertext: encryptConnectionKey(JSON.stringify(credentials)),
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "user_id,connector_id" },
+  );
+  if (error) throw error;
+}
+
+export async function deleteGoogleGmailCredentials(
+  supabase: UserSupabase,
+  userId: string,
+): Promise<void> {
+  const { error } = await supabase
+    .from("app_user_connections")
+    .delete()
+    .eq("user_id", userId)
+    .eq("connector_id", "google_mail");
+  if (error) throw error;
+}
+
 export function createGoogleOAuthState(userId: string, signingKey: string): string {
   const payload = Buffer.from(
     JSON.stringify({ userId, issuedAt: Date.now(), nonce: randomBytes(24).toString("base64url") }),
   ).toString("base64url");
   const signature = createHmac("sha256", signingKey).update(payload).digest("base64url");
   return `${payload}.${signature}`;
+}
+
+export function getGoogleOAuthSigningKey(encodedSecret: string): string {
+  const key = Buffer.from(encodedSecret, "base64");
+  if (key.length !== 32) {
+    throw new Error("APP_USER_CONNECTION_KEY_SECRET must be a base64-encoded 32-byte key.");
+  }
+  return key.toString("base64url");
 }
 
 export function isValidGoogleOAuthState(state: string, userId: string, signingKey: string): boolean {
@@ -161,6 +220,18 @@ export async function getGoogleGmailProfile(accessToken: string): Promise<{ emai
   });
   if (!response.ok) throw new GoogleApiError("Gmail profile could not be loaded.", response.status);
   return (await response.json()) as { emailAddress?: string };
+}
+
+export async function ensureFreshGoogleCredentials(
+  supabase: UserSupabase,
+  userId: string,
+  credentials: GoogleGmailCredentials,
+  config: GoogleOAuthConfig,
+): Promise<GoogleGmailCredentials> {
+  if (credentials.expires_at > Date.now() + 60_000) return credentials;
+  const refreshed = await refreshGoogleAccessToken(credentials, config);
+  await saveGoogleGmailCredentials(supabase, userId, refreshed);
+  return refreshed;
 }
 
 export type GoogleGmailMessage = {
