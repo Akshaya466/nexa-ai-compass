@@ -8,6 +8,8 @@ export const Route = createFileRoute("/oauth/gmail/return")({
       { name: "description", content: "Completing your Gmail connection for Nexa." },
       { property: "og:title", content: "Finishing Gmail connection — Nexa" },
       { property: "og:description", content: "Completing your Gmail connection for Nexa." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: OAuthReturn,
@@ -18,33 +20,32 @@ function OAuthReturn() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const notify = (
-      type: "appUserConnectorOAuthComplete" | "appUserConnectorOAuthFailed",
-      code?: string,
-    ) => {
+    const notify = (type: "googleGmailOAuthComplete" | "googleGmailOAuthFailed") => {
       window.opener?.postMessage(
-        { type, connectorId: "google_mail", code: code ?? null },
+        {
+          type,
+          code: params.get("code"),
+          state: params.get("state"),
+          error: params.get("error"),
+        },
         window.location.origin,
       );
       window.close();
     };
 
-    if (params.get("success") !== "true") {
-      setMessage(params.get("error") ?? "The Gmail connection did not complete.");
-      notify("appUserConnectorOAuthFailed");
+    if (params.has("error")) {
+      setMessage("The Gmail connection did not complete. Please try again.");
+      notify("googleGmailOAuthFailed");
       return;
     }
     const code = params.get("code");
-    if (!code) {
-      if (params.get("offline_access_allowed") === "false") {
-        notify("appUserConnectorOAuthComplete");
-        return;
-      }
-      setMessage("Gmail authorization completed without an exchange code.");
-      notify("appUserConnectorOAuthFailed");
+    const state = params.get("state");
+    if (!code || !state) {
+      setMessage("Google did not return the information needed to finish Gmail setup.");
+      notify("googleGmailOAuthFailed");
       return;
     }
-    notify("appUserConnectorOAuthComplete", code);
+    notify("googleGmailOAuthComplete");
   }, []);
 
   return (
