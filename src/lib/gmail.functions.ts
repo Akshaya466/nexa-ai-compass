@@ -19,6 +19,7 @@ import {
   saveGoogleGmailCredentials,
   GOOGLE_GMAIL_CALLBACK,
   GOOGLE_GMAIL_SCOPE,
+  type GoogleGmailMessage,
   type GoogleOAuthConfig,
 } from "@/server/googleGmail.server";
 
@@ -201,13 +202,7 @@ export const disconnectGmail = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-export type GmailInternshipMessage = {
-  id: string;
-  from: string;
-  subject: string;
-  date: string;
-  snippet: string;
-};
+export type GmailInternshipMessage = GoogleGmailMessage;
 
 export const getGmailInternshipMessages = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])

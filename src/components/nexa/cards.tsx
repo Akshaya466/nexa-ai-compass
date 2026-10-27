@@ -5,6 +5,7 @@ import { ProgressBar } from "@/components/ui/progress-bar";
 import type { Course, Project, Recommendation, RoutineTask, Trend } from "@/data/mock";
 import { formatDeadline, type InternshipRow } from "@/services/internships";
 import { cn } from "@/lib/utils";
+import type { GmailInternshipOpportunity } from "@/server/googleGmail.server";
 
 export function RoutineList({
   tasks,
@@ -101,10 +102,30 @@ export function ProjectCard({ project }: { project: Project }) {
   );
 }
 
-export function InternshipCard({ item }: { item: InternshipRow }) {
+export function InternshipCard({ item, href }: { item: InternshipRow; href?: string | undefined }) {
   const meta = [item.company, item.location ?? item.mode].filter(Boolean).join(" · ");
   return (
     <article className="panel hover-lift p-4">
+      {href ? (
+        <a
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`Open ${item.role} at ${item.company}`}
+          className="block cursor-pointer rounded-lg transition-colors hover:bg-secondary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        >
+          <InternshipCardContent item={item} meta={meta} />
+        </a>
+      ) : (
+        <InternshipCardContent item={item} meta={meta} />
+      )}
+    </article>
+  );
+}
+
+function InternshipCardContent({ item, meta }: { item: InternshipRow; meta: string }) {
+  return (
+    <>
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
         <div className="min-w-0">
           <h3 className="truncate text-sm font-semibold">{item.role}</h3>
@@ -123,7 +144,49 @@ export function InternshipCard({ item }: { item: InternshipRow }) {
           ))}
         </div>
       )}
-    </article>
+    </>
+  );
+}
+
+export function GmailInternshipCard({
+  opportunity,
+  href,
+  saved,
+}: {
+  opportunity: GmailInternshipOpportunity;
+  href: string;
+  saved?: InternshipRow | undefined;
+}) {
+  const meta = [opportunity.company, opportunity.location ?? saved?.location ?? saved?.mode]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={`Open ${opportunity.role} at ${opportunity.company}`}
+      className="panel hover-lift block cursor-pointer rounded-xl p-4 transition-colors hover:bg-secondary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+    >
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
+        <div className="min-w-0">
+          <h3 className="truncate text-sm font-semibold">{opportunity.role}</h3>
+          <p className="truncate text-xs text-muted-foreground">{meta}</p>
+        </div>
+        {saved && <StatusBadge status={saved.status} />}
+      </div>
+      {saved?.stipend && <p className="mt-3 text-xs text-foreground">{saved.stipend}</p>}
+      <p className="mt-3 truncate text-xs text-muted-foreground" title={opportunity.sourceEmail}>
+        Source · {opportunity.sourceEmail}
+      </p>
+      {saved?.skills.length ? (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {saved.skills.map((skill) => (
+            <Tag key={skill}>{skill}</Tag>
+          ))}
+        </div>
+      ) : null}
+    </a>
   );
 }
 

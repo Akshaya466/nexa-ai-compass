@@ -365,19 +365,238 @@ export async function ensureFreshGoogleCredentials(
 }
 
 export type GoogleGmailMessage = {
-  id: string;
+  id?: string;
   from: string;
   subject: string;
   date: string;
   snippet: string;
+  opportunity?: GmailInternshipOpportunity;
 };
 
-const INTERNSHIP_QUERY = 'internship OR "job offer" OR interview OR assessment';
+export type GmailInternshipOpportunity = {
+  id: string;
+  role: string;
+  company: string;
+  location: string | null;
+  sourceEmail: string;
+  sourceSubject: string;
+  sourceDate: string;
+  applicationUrl: string | null;
+  gmailUrl: string;
+};
+
+type GmailPayload = {
+  mimeType?: string;
+  body?: { data?: string };
+  parts?: GmailPayload[];
+  headers?: { name: string; value: string }[];
+};
+
+const INTERNSHIP_QUERY = 'newer_than:90d {internship "job offer" interview assessment}';
+const GENERIC_SENDER_NAMES = new Set([
+  "careers",
+  "career",
+  "jobs",
+  "job alerts",
+  "recruiting",
+  "recruitment",
+  "talent acquisition",
+  "human resources",
+  "hr",
+  "hiring team",
+  "no reply",
+  "noreply",
+]);
+const JOB_BOARD_DOMAINS = new Set([
+  "ashbyhq.com",
+  "greenhouse.io",
+  "indeed.com",
+  "linkedin.com",
+  "lever.co",
+  "myworkday.com",
+  "workday.com",
+  "ziprecruiter.com",
+]);
+
+function decodeHtml(value: string): string {
+  return value
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&#(\d+);/g, (_, code: string) => String.fromCodePoint(Number(code)));
+}
+
+function htmlToText(value: string): string {
+  return decodeHtml(
+    value
+      .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, " ")
+      .replace(/<br\s*\/?>|<\/(p|div|li|tr|h[1-6])>/gi, "\n")
+      .replace(/<[^>]*>/g, " "),
+  )
+    .replace(/[ \t]+/g, " ")
+    .replace(/\n\s+/g, "\n")
+    .trim();
+}
+
+function getMessageText(payload: GmailPayload | undefined): string {
+  if (!payload) return "";
+  const sections = [
+    ...(payload.mimeType === "text/plain" && payload.body?.data
+      ? [Buffer.from(payload.body.data, "base64url").toString("utf8")]
+      : []),
+    ...(payload.parts ?? []).map(getMessageText),
+  ];
+  if (sections.length) return sections.join("\n").trim();
+  if (payload.mimeType === "text/html" && payload.body?.data) {
+    return htmlToText(Buffer.from(payload.body.data, "base64url").toString("utf8"));
+  }
+  return "";
+}
+
+function findLabelledValue(text: string, labels: string): string | null {
+  const match = text.match(new RegExp(`^(?:${labels})\\s*[:\\-–]\\s*(.+)$`, "im"));
+  return match?.[1]?.trim().replace(/\s{2,}/g, " ") || null;
+}
+
+function cleanExtractedValue(value: string | null): string | null {
+  if (!value) return null;
+  const cleaned = value
+    .replace(/<[^>]*>/g, "")
+    .replace(/\s+/g, " ")
+    .replace(/\s+(?:\||–|—|-)\s+.*$/, "")
+    .trim()
+    .replace(/[.,;:]+$/, "");
+  return cleaned.length >= 2 && cleaned.length <= 120 ? cleaned : null;
+}
+
+function senderCompany(from: string): string | null {
+  const displayName = from.match(/^"?([^"<]+?)"?\s*</)?.[1]?.trim();
+  if (displayName) {
+    const name = displayName
+      .replace(/\b(careers?|recruiting|recruitment|talent acquisition|hiring team)\b/gi, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (name.length >= 2 && !GENERIC_SENDER_NAMES.has(name.toLowerCase())) return name;
+  }
+
+  const address = from.match(/[\w.+-]+@([\w.-]+\.[a-z]{2,})/i)?.[1]?.toLowerCase();
+  if (!address || JOB_BOARD_DOMAINS.has(address)) return null;
+  const domainName = address.split(".")[0];
+  if (
+    !domainName ||
+    /^(gmail|googlemail|outlook|hotmail|yahoo|icloud|protonmail)$/.test(domainName)
+  ) {
+    return null;
+  }
+  return domainName.replace(/[-_]/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+function findApplicationUrl(payload: GmailPayload | undefined, text: string): string | null {
+  const candidates: { url: string; label: string }[] = [];
+  const visit = (part: GmailPayload) => {
+    if (part.mimeType === "text/html" && part.body?.data) {
+      const html = Buffer.from(part.body.data, "base64url").toString("utf8");
+      for (const match of html.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/gi)) {
+        const openingTag = html.slice(match.index, html.indexOf(">", match.index) + 1);
+        const href = openingTag.match(/\bhref\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))/i);
+        const url = href?.[1] ?? href?.[2] ?? href?.[3];
+        if (url) candidates.push({ url: decodeHtml(url), label: htmlToText(match[1] ?? "") });
+      }
+    }
+    for (const child of part.parts ?? []) visit(child);
+  };
+  if (payload) visit(payload);
+
+  for (const match of text.matchAll(/https:\/\/[^\s<>"')]+/gi)) {
+    candidates.push({ url: match[0].replace(/[.,;]+$/, ""), label: "" });
+  }
+
+  for (const candidate of candidates) {
+    if (
+      !/apply|application|view (?:the )?(?:job|role|position)|job details|career|opening/i.test(
+        `${candidate.label} ${candidate.url}`,
+      )
+    ) {
+      continue;
+    }
+    try {
+      const url = new URL(candidate.url);
+      if (url.protocol === "https:" && url.hostname) return url.toString();
+    } catch {
+      continue;
+    }
+  }
+  return null;
+}
+
+function extractInternshipOpportunity(
+  message: {
+    id?: string;
+    from: string;
+    subject: string;
+    date: string;
+    payload?: GmailPayload;
+  },
+  text: string,
+): GmailInternshipOpportunity | undefined {
+  const messageId = message.id;
+  if (
+    !messageId ||
+    !message.from.trim() ||
+    !/\bintern(ship)?s?\b/i.test(`${message.subject}\n${text}`)
+  ) {
+    return undefined;
+  }
+
+  const subjectBeforeCompany = message.subject.match(/^(.+?)\s+at\s+([^|–—]+)$/i)?.[1];
+  const subjectRole = subjectBeforeCompany
+    ?.replace(
+      /^(?:(?:your\s+)?application\s+(?:for|to apply for)|(?:new\s+)?internship\s+(?:opportunity|opening|position|role)(?:\s+for)?|interview\s+(?:for|about))\s*[:\-–—]?\s*/i,
+      "",
+    )
+    .replace(/^(?:the\s+)+/i, "")
+    .replace(/\s+(?:internship|intern)\s+(?:position|role)$/i, " intern")
+    .trim();
+  const role = cleanExtractedValue(
+    findLabelledValue(text, "job title|position|role|internship role") ??
+      (subjectRole && subjectRole !== subjectBeforeCompany ? subjectRole : null) ??
+      (subjectBeforeCompany &&
+      /\bintern(ship)?\b/i.test(subjectBeforeCompany) &&
+      !/^(?:new\s+)?internship\s+(?:opportunity|opening|position|role)$/i.test(
+        subjectBeforeCompany.trim(),
+      )
+        ? subjectBeforeCompany
+        : null),
+  );
+  const subjectCompany = message.subject.match(/\bat\s+([^|–—]+)/i)?.[1];
+  const company = cleanExtractedValue(
+    findLabelledValue(text, "company|employer|organization") ??
+      subjectCompany ??
+      senderCompany(message.from),
+  );
+  if (!role || !company) return undefined;
+
+  const location = cleanExtractedValue(findLabelledValue(text, "location|work location|based in"));
+  const gmailUrl = `https://mail.google.com/mail/u/0/#all/${encodeURIComponent(messageId)}`;
+  return {
+    id: messageId,
+    role,
+    company,
+    location,
+    sourceEmail: message.from,
+    sourceSubject: message.subject,
+    sourceDate: message.date,
+    applicationUrl: findApplicationUrl(message.payload, text),
+    gmailUrl,
+  };
+}
 
 export async function listGoogleInternshipMessages(
   accessToken: string,
 ): Promise<GoogleGmailMessage[]> {
-  const query = new URLSearchParams({ q: INTERNSHIP_QUERY, maxResults: "10" });
+  const query = new URLSearchParams({ q: INTERNSHIP_QUERY, maxResults: "25" });
   const listResponse = await fetch(
     `https://gmail.googleapis.com/gmail/v1/users/me/messages?${query.toString()}`,
     { headers: { Authorization: `Bearer ${accessToken}` } },
@@ -389,12 +608,10 @@ export async function listGoogleInternshipMessages(
 
   const messages = await Promise.all(
     (list.messages ?? []).map(async ({ id }): Promise<GoogleGmailMessage | null> => {
+      if (!id) return null;
       const detailQuery = new URLSearchParams({
-        format: "metadata",
-        metadataHeaders: "From",
+        format: "full",
       });
-      detailQuery.append("metadataHeaders", "Subject");
-      detailQuery.append("metadataHeaders", "Date");
       const response = await fetch(
         `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(id)}?${detailQuery.toString()}`,
         { headers: { Authorization: `Bearer ${accessToken}` } },
@@ -407,17 +624,33 @@ export async function listGoogleInternshipMessages(
       const message = (await response.json()) as {
         id: string;
         snippet?: string;
-        payload?: { headers?: { name: string; value: string }[] };
+        payload?: GmailPayload;
       };
       const header = (name: string) =>
         message.payload?.headers?.find((item) => item.name.toLowerCase() === name.toLowerCase())
           ?.value ?? "";
+      const text = getMessageText(message.payload) || message.snippet || "";
+      const from = header("From");
+      const subject = header("Subject");
+      const date = header("Date");
+      const actualId = message.id || id;
+      const opportunity = extractInternshipOpportunity(
+        {
+          id: actualId,
+          from,
+          subject,
+          date,
+          ...(message.payload ? { payload: message.payload } : {}),
+        },
+        text,
+      );
       return {
-        id: message.id,
-        from: header("From"),
-        subject: header("Subject") || "(no subject)",
-        date: header("Date"),
+        id: actualId,
+        from,
+        subject,
+        date,
         snippet: message.snippet ?? "",
+        ...(opportunity ? { opportunity } : {}),
       };
     }),
   );
