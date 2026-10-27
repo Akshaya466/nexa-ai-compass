@@ -83,7 +83,7 @@ export const completeGmailConnection = createServerFn({ method: "POST" })
       throw new Error("The Gmail authorization could not be verified. Please connect again.");
     }
     const config = getGoogleConfig();
-    const previous = await loadGoogleGmailCredentials(context.userId);
+    const previous = await loadGoogleGmailCredentials(context.userId, context.supabase);
     const token = await exchangeGoogleCode(data.code, data.redirectUri, config);
     const refreshToken = token.refreshToken ?? previous?.refresh_token;
     if (!refreshToken) {
@@ -106,31 +106,40 @@ export const completeGmailConnection = createServerFn({ method: "POST" })
       throw new Error("Google didn't return a verified email address for this account.");
     }
 
-    await saveGoogleGmailCredentials(context.userId, {
-      access_token: token.accessToken,
-      refresh_token: refreshToken,
-      expiry_date: token.expiresAt,
-      email: userInfo.email,
-    });
+    await saveGoogleGmailCredentials(
+      context.userId,
+      {
+        access_token: token.accessToken,
+        refresh_token: refreshToken,
+        expiry_date: token.expiresAt,
+        email: userInfo.email,
+      },
+      context.supabase,
+    );
     return { ok: true };
   });
 
 export const getGmailConnection = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const credentials = await loadGoogleGmailCredentials(context.userId);
+    const credentials = await loadGoogleGmailCredentials(context.userId, context.supabase);
     if (!credentials) return { connected: false as const };
 
     try {
       const config = getGoogleConfig();
-      let fresh = await ensureFreshGoogleCredentials(context.userId, credentials, config);
+      let fresh = await ensureFreshGoogleCredentials(
+        context.userId,
+        credentials,
+        config,
+        context.supabase,
+      );
       let profile: { emailAddress?: string };
       try {
         profile = await getGoogleGmailProfile(fresh.access_token);
       } catch (error) {
         if (!(error instanceof GoogleApiError) || error.status !== 401) throw error;
         fresh = await refreshGoogleAccessToken(fresh, config);
-        await saveGoogleGmailCredentials(context.userId, fresh);
+        await saveGoogleGmailCredentials(context.userId, fresh, context.supabase);
         profile = await getGoogleGmailProfile(fresh.access_token);
       }
       return { connected: true as const, email: profile.emailAddress ?? credentials.email };
@@ -145,7 +154,7 @@ export const getGmailConnection = createServerFn({ method: "GET" })
 export const disconnectGmail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const credentials = await loadGoogleGmailCredentials(context.userId);
+    const credentials = await loadGoogleGmailCredentials(context.userId, context.supabase);
     if (credentials) {
       try {
         await revokeGoogleToken(credentials.refresh_token);
@@ -153,7 +162,7 @@ export const disconnectGmail = createServerFn({ method: "POST" })
         console.error("Google token revocation request failed during Gmail disconnection.", error);
       }
     }
-    await deleteGoogleGmailCredentials(context.userId);
+    await deleteGoogleGmailCredentials(context.userId, context.supabase);
     return { ok: true };
   });
 
@@ -168,21 +177,26 @@ export type GmailInternshipMessage = {
 export const getGmailInternshipMessages = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const credentials = await loadGoogleGmailCredentials(context.userId);
+    const credentials = await loadGoogleGmailCredentials(context.userId, context.supabase);
     if (!credentials) {
       return { connected: false as const, messages: [] as GmailInternshipMessage[] };
     }
 
     const config = getGoogleConfig();
     try {
-      let fresh = await ensureFreshGoogleCredentials(context.userId, credentials, config);
+      let fresh = await ensureFreshGoogleCredentials(
+        context.userId,
+        credentials,
+        config,
+        context.supabase,
+      );
       let messages: GmailInternshipMessage[];
       try {
         messages = await listGoogleInternshipMessages(fresh.access_token);
       } catch (error) {
         if (!(error instanceof GoogleApiError) || error.status !== 401) throw error;
         fresh = await refreshGoogleAccessToken(fresh, config);
-        await saveGoogleGmailCredentials(context.userId, fresh);
+        await saveGoogleGmailCredentials(context.userId, fresh, context.supabase);
         messages = await listGoogleInternshipMessages(fresh.access_token);
       }
       return { connected: true as const, messages };

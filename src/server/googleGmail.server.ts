@@ -1,5 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { decryptConnectionKey, encryptConnectionKey } from "@/server/connectionKeyCrypto";
+import type { Database } from "@/integrations/supabase/types";
 
 export const GOOGLE_GMAIL_CALLBACK = "https://nexa-ai-personal.vercel.app/oauth/gmail/return";
 export const GOOGLE_GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
@@ -36,9 +38,9 @@ export class GoogleApiError extends Error {
 
 export async function loadGoogleGmailCredentials(
   userId: string,
+  supabase: SupabaseClient<Database>,
 ): Promise<GoogleGmailCredentials | null> {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data, error } = await supabaseAdmin
+  const { data, error } = await supabase
     .from("app_user_connections")
     .select("connection_key_ciphertext")
     .eq("user_id", userId)
@@ -53,9 +55,9 @@ export async function loadGoogleGmailCredentials(
 export async function saveGoogleGmailCredentials(
   userId: string,
   credentials: GoogleGmailCredentials,
+  supabase: SupabaseClient<Database>,
 ): Promise<void> {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { error } = await supabaseAdmin.from("app_user_connections").upsert(
+  const { error } = await supabase.from("app_user_connections").upsert(
     {
       user_id: userId,
       connector_id: "google_mail",
@@ -67,9 +69,11 @@ export async function saveGoogleGmailCredentials(
   if (error) throw error;
 }
 
-export async function deleteGoogleGmailCredentials(userId: string): Promise<void> {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { error } = await supabaseAdmin
+export async function deleteGoogleGmailCredentials(
+  userId: string,
+  supabase: SupabaseClient<Database>,
+): Promise<void> {
+  const { error } = await supabase
     .from("app_user_connections")
     .delete()
     .eq("user_id", userId)
@@ -238,10 +242,11 @@ export async function ensureFreshGoogleCredentials(
   userId: string,
   credentials: GoogleGmailCredentials,
   config: GoogleOAuthConfig,
+  supabase: SupabaseClient<Database>,
 ): Promise<GoogleGmailCredentials> {
   if (credentials.expiry_date > Date.now() + 60_000) return credentials;
   const refreshed = await refreshGoogleAccessToken(credentials, config);
-  await saveGoogleGmailCredentials(userId, refreshed);
+  await saveGoogleGmailCredentials(userId, refreshed, supabase);
   return refreshed;
 }
 
