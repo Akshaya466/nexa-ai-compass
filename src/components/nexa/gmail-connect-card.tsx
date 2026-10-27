@@ -13,31 +13,41 @@ import {
 } from "@/lib/gmail.functions";
 
 function waitForOAuthCompletion(popup: Window) {
-  return new Promise<string | null>((resolve, reject) => {
-    let poll: number | undefined;
+  return new Promise<{ code: string; state: string; redirectUri: string }>((resolve, reject) => {
     const cleanup = () => {
       window.removeEventListener("message", onMessage);
-      if (poll !== undefined) window.clearInterval(poll);
+      window.clearInterval(poll);
     };
     const onMessage = (event: MessageEvent) => {
       const type = event.data?.type;
       if (
         event.origin !== window.location.origin ||
         event.source !== popup ||
-        event.data?.connectorId !== "google_mail" ||
-        (type !== "appUserConnectorOAuthComplete" && type !== "appUserConnectorOAuthFailed")
+        (type !== "googleGmailOAuthComplete" && type !== "googleGmailOAuthFailed")
       )
         return;
       cleanup();
-      if (type === "appUserConnectorOAuthComplete") {
-        resolve(typeof event.data?.code === "string" ? event.data.code : null);
+      if (type === "googleGmailOAuthComplete") {
+        if (
+          typeof event.data?.code === "string" &&
+          typeof event.data?.state === "string" &&
+          typeof event.data?.redirectUri === "string"
+        ) {
+          resolve({
+            code: event.data.code,
+            state: event.data.state,
+            redirectUri: event.data.redirectUri,
+          });
+        } else {
+          reject(new Error("Google returned incomplete Gmail authorization details."));
+        }
         return;
       }
       popup.close();
       reject(new Error("The Gmail connection failed."));
     };
     window.addEventListener("message", onMessage);
-    poll = window.setInterval(() => {
+    const poll = window.setInterval(() => {
       if (!popup.closed) return;
       cleanup();
       reject(new Error("The Gmail window was closed before finishing."));
@@ -71,13 +81,11 @@ export function GmailConnectCard() {
     }
     setBusy(true);
     try {
-      const { authorizationUrl } = await startGmailConnect({
-        data: { origin: window.location.origin },
-      });
+      const { authorizationUrl } = await startGmailConnect();
       const completion = waitForOAuthCompletion(popup);
       popup.location.href = authorizationUrl;
-      const code = await completion;
-      if (code) await completeGmailConnection({ data: { code } });
+      const { code, state, redirectUri } = await completion;
+      await completeGmailConnection({ data: { code, state, redirectUri } });
       await queryClient.invalidateQueries({ queryKey: ["gmail-connection"] });
       await queryClient.invalidateQueries({ queryKey: ["gmail-internship-messages"] });
       toast.success(reconnect ? "Gmail reconnected" : "Gmail connected");

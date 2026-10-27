@@ -1,20 +1,15 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import type { SupabaseClient } from "@supabase/supabase-js";
-
 import { decryptConnectionKey, encryptConnectionKey } from "@/server/connectionKeyCrypto";
-import type { Database } from "@/integrations/supabase/types";
 
-export const GOOGLE_GMAIL_CALLBACK = "https://nexa-ai-compass.vercel.app/oauth/gmail/return";
+export const GOOGLE_GMAIL_CALLBACK = "https://nexa-ai-personal.vercel.app/oauth/gmail/return";
 export const GOOGLE_GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
 
 export type GoogleGmailCredentials = {
   access_token: string;
   refresh_token: string;
-  expires_at: number;
+  expiry_date: number;
   email: string;
 };
-
-type UserSupabase = SupabaseClient<Database>;
 
 export type GoogleOAuthConfig = {
   clientId: string;
@@ -40,10 +35,10 @@ export class GoogleApiError extends Error {
 }
 
 export async function loadGoogleGmailCredentials(
-  supabase: UserSupabase,
   userId: string,
 ): Promise<GoogleGmailCredentials | null> {
-  const { data, error } = await supabase
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin
     .from("app_user_connections")
     .select("connection_key_ciphertext")
     .eq("user_id", userId)
@@ -56,11 +51,11 @@ export async function loadGoogleGmailCredentials(
 }
 
 export async function saveGoogleGmailCredentials(
-  supabase: UserSupabase,
   userId: string,
   credentials: GoogleGmailCredentials,
 ): Promise<void> {
-  const { error } = await supabase.from("app_user_connections").upsert(
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { error } = await supabaseAdmin.from("app_user_connections").upsert(
     {
       user_id: userId,
       connector_id: "google_mail",
@@ -72,11 +67,9 @@ export async function saveGoogleGmailCredentials(
   if (error) throw error;
 }
 
-export async function deleteGoogleGmailCredentials(
-  supabase: UserSupabase,
-  userId: string,
-): Promise<void> {
-  const { error } = await supabase
+export async function deleteGoogleGmailCredentials(userId: string): Promise<void> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { error } = await supabaseAdmin
     .from("app_user_connections")
     .delete()
     .eq("user_id", userId)
@@ -100,7 +93,11 @@ export function getGoogleOAuthSigningKey(encodedSecret: string): string {
   return key.toString("base64url");
 }
 
-export function isValidGoogleOAuthState(state: string, userId: string, signingKey: string): boolean {
+export function isValidGoogleOAuthState(
+  state: string,
+  userId: string,
+  signingKey: string,
+): boolean {
   const [payload, providedSignature, extra] = state.split(".");
   if (!payload || !providedSignature || extra) return false;
 
@@ -111,7 +108,10 @@ export function isValidGoogleOAuthState(state: string, userId: string, signingKe
   } catch {
     return false;
   }
-  if (actualSignature.length !== expectedSignature.length || !timingSafeEqual(actualSignature, expectedSignature)) {
+  if (
+    actualSignature.length !== expectedSignature.length ||
+    !timingSafeEqual(actualSignature, expectedSignature)
+  ) {
     return false;
   }
 
@@ -136,8 +136,10 @@ export function isValidGoogleOAuthState(state: string, userId: string, signingKe
 async function readTokenResponse(response: Response): Promise<Record<string, unknown>> {
   const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
   if (!response.ok) {
-    const providerCode = typeof body.error === "string" ? body.error : undefined;
-    console.error(`Google OAuth request failed [${response.status}]${providerCode ? `: ${providerCode}` : ""}`);
+    const providerCode = typeof body["error"] === "string" ? body["error"] : undefined;
+    console.error(
+      `Google OAuth request failed [${response.status}]${providerCode ? `: ${providerCode}` : ""}`,
+    );
     throw new GoogleTokenError("Google authorization could not be completed.", providerCode);
   }
   return body;
@@ -160,13 +162,13 @@ export async function exchangeGoogleCode(
     }),
   });
   const body = await readTokenResponse(response);
-  if (typeof body.access_token !== "string" || typeof body.expires_in !== "number") {
+  if (typeof body["access_token"] !== "string" || typeof body["expires_in"] !== "number") {
     throw new GoogleTokenError("Google returned an incomplete authorization response.");
   }
   return {
-    accessToken: body.access_token,
-    refreshToken: typeof body.refresh_token === "string" ? body.refresh_token : null,
-    expiresAt: Date.now() + body.expires_in * 1000,
+    accessToken: body["access_token"],
+    refreshToken: typeof body["refresh_token"] === "string" ? body["refresh_token"] : null,
+    expiresAt: Date.now() + body["expires_in"] * 1000,
   };
 }
 
@@ -185,36 +187,46 @@ export async function refreshGoogleAccessToken(
     }),
   });
   const body = await readTokenResponse(response);
-  if (typeof body.access_token !== "string" || typeof body.expires_in !== "number") {
+  if (typeof body["access_token"] !== "string" || typeof body["expires_in"] !== "number") {
     throw new GoogleTokenError("Google returned an incomplete token refresh response.");
   }
   return {
     ...credentials,
-    access_token: body.access_token,
-    refresh_token: typeof body.refresh_token === "string" ? body.refresh_token : credentials.refresh_token,
-    expires_at: Date.now() + body.expires_in * 1000,
+    access_token: body["access_token"],
+    refresh_token:
+      typeof body["refresh_token"] === "string" ? body["refresh_token"] : credentials.refresh_token,
+    expiry_date: Date.now() + body["expires_in"] * 1000,
   };
 }
 
 export function parseGoogleGmailCredentials(value: string): GoogleGmailCredentials | null {
   try {
-    const parsed = JSON.parse(value) as Partial<GoogleGmailCredentials>;
+    const parsed = JSON.parse(value) as Partial<GoogleGmailCredentials> & { expires_at?: number };
+    const expiryDate = parsed.expiry_date ?? parsed.expires_at;
     if (
       typeof parsed.access_token !== "string" ||
       typeof parsed.refresh_token !== "string" ||
-      typeof parsed.expires_at !== "number" ||
+      typeof expiryDate !== "number" ||
+      !Number.isFinite(expiryDate) ||
       typeof parsed.email !== "string"
     ) {
       return null;
     }
-    return parsed as GoogleGmailCredentials;
+    return {
+      access_token: parsed.access_token,
+      refresh_token: parsed.refresh_token,
+      expiry_date: expiryDate,
+      email: parsed.email,
+    };
   } catch {
     // Older rows contain a Lovable connector handle and require a fresh direct authorization.
     return null;
   }
 }
 
-export async function getGoogleGmailProfile(accessToken: string): Promise<{ emailAddress?: string }> {
+export async function getGoogleGmailProfile(
+  accessToken: string,
+): Promise<{ emailAddress?: string }> {
   const response = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/profile", {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
@@ -223,14 +235,13 @@ export async function getGoogleGmailProfile(accessToken: string): Promise<{ emai
 }
 
 export async function ensureFreshGoogleCredentials(
-  supabase: UserSupabase,
   userId: string,
   credentials: GoogleGmailCredentials,
   config: GoogleOAuthConfig,
 ): Promise<GoogleGmailCredentials> {
-  if (credentials.expires_at > Date.now() + 60_000) return credentials;
+  if (credentials.expiry_date > Date.now() + 60_000) return credentials;
   const refreshed = await refreshGoogleAccessToken(credentials, config);
-  await saveGoogleGmailCredentials(supabase, userId, refreshed);
+  await saveGoogleGmailCredentials(userId, refreshed);
   return refreshed;
 }
 
@@ -242,16 +253,18 @@ export type GoogleGmailMessage = {
   snippet: string;
 };
 
-const INTERNSHIP_QUERY =
-  'newer_than:90d (internship OR intern OR "application" OR interview OR "offer letter" OR shortlisted)';
+const INTERNSHIP_QUERY = 'internship OR "job offer" OR interview OR assessment';
 
-export async function listGoogleInternshipMessages(accessToken: string): Promise<GoogleGmailMessage[]> {
+export async function listGoogleInternshipMessages(
+  accessToken: string,
+): Promise<GoogleGmailMessage[]> {
   const query = new URLSearchParams({ q: INTERNSHIP_QUERY, maxResults: "10" });
   const listResponse = await fetch(
     `https://gmail.googleapis.com/gmail/v1/users/me/messages?${query.toString()}`,
     { headers: { Authorization: `Bearer ${accessToken}` } },
   );
-  if (!listResponse.ok) throw new GoogleApiError("Gmail messages could not be loaded.", listResponse.status);
+  if (!listResponse.ok)
+    throw new GoogleApiError("Gmail messages could not be loaded.", listResponse.status);
   const list = (await listResponse.json()) as { messages?: { id: string }[] };
 
   const messages = await Promise.all(
@@ -276,7 +289,8 @@ export async function listGoogleInternshipMessages(accessToken: string): Promise
         payload?: { headers?: { name: string; value: string }[] };
       };
       const header = (name: string) =>
-        message.payload?.headers?.find((item) => item.name.toLowerCase() === name.toLowerCase())?.value ?? "";
+        message.payload?.headers?.find((item) => item.name.toLowerCase() === name.toLowerCase())
+          ?.value ?? "";
       return {
         id: message.id,
         from: header("From"),

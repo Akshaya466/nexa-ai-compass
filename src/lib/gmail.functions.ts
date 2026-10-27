@@ -13,7 +13,6 @@ import {
   isValidGoogleOAuthState,
   listGoogleInternshipMessages,
   loadGoogleGmailCredentials,
-  parseGoogleGmailCredentials,
   refreshGoogleAccessToken,
   revokeGoogleToken,
   saveGoogleGmailCredentials,
@@ -26,7 +25,9 @@ function getGoogleConfig(): GoogleOAuthConfig {
   const clientId = process.env["GOOGLE_CLIENT_ID"];
   const clientSecret = process.env["GOOGLE_CLIENT_SECRET"];
   if (!clientId || !clientSecret) {
-    throw new Error("Gmail isn't configured yet. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to the server environment.");
+    throw new Error(
+      "Gmail isn't configured yet. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to the server environment.",
+    );
   }
   return { clientId, clientSecret };
 }
@@ -52,17 +53,29 @@ export const startGmailConnect = createServerFn({ method: "POST" })
       include_granted_scopes: "true",
       state,
     });
-    return { authorizationUrl: `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}` };
+    return {
+      authorizationUrl: `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`,
+    };
   });
 
 export const completeGmailConnection = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { code: string; state: string }) => {
-    if (!input || typeof input.code !== "string" || input.code.length < 8 || input.code.length > 4096) {
+  .inputValidator((input: { code: string; state: string; redirectUri: string }) => {
+    if (
+      !input ||
+      typeof input.code !== "string" ||
+      input.code.length < 8 ||
+      input.code.length > 4096
+    ) {
       throw new Error("Google did not return a valid authorization code.");
     }
-    if (!input.state || input.state.length > 4096) throw new Error("Google authorization state is missing.");
-    return { code: input.code, state: input.state };
+    if (typeof input.state !== "string" || !input.state || input.state.length > 4096) {
+      throw new Error("Google authorization state is missing.");
+    }
+    if (typeof input.redirectUri !== "string" || input.redirectUri !== GOOGLE_GMAIL_CALLBACK) {
+      throw new Error("Google returned an unexpected Gmail callback URL.");
+    }
+    return { code: input.code, state: input.state, redirectUri: input.redirectUri };
   })
   .handler(async ({ data, context }) => {
     const signingKey = getSigningKey();
@@ -70,28 +83,33 @@ export const completeGmailConnection = createServerFn({ method: "POST" })
       throw new Error("The Gmail authorization could not be verified. Please connect again.");
     }
     const config = getGoogleConfig();
-    const previous = await loadGoogleGmailCredentials(context.supabase, context.userId);
-    const token = await exchangeGoogleCode(data.code, GOOGLE_GMAIL_CALLBACK, config);
+    const previous = await loadGoogleGmailCredentials(context.userId);
+    const token = await exchangeGoogleCode(data.code, data.redirectUri, config);
     const refreshToken = token.refreshToken ?? previous?.refresh_token;
     if (!refreshToken) {
-      throw new Error("Google did not provide offline Gmail access. Please reconnect and approve access.");
+      throw new Error(
+        "Google did not provide offline Gmail access. Please reconnect and approve access.",
+      );
     }
-    const userInfoResponse = await fetch("https://openidconnect.googleapis.com/v1/userinfo", {
+    const userInfoResponse = await fetch("https://www.googleapis.com/oauth2/v2/userinfo", {
       headers: { Authorization: `Bearer ${token.accessToken}` },
     });
     if (!userInfoResponse.ok) {
       console.error(`Google account lookup failed [${userInfoResponse.status}]`);
       throw new Error("Couldn't verify the connected Google account.");
     }
-    const userInfo = (await userInfoResponse.json()) as { email?: string; email_verified?: boolean };
+    const userInfo = (await userInfoResponse.json()) as {
+      email?: string;
+      email_verified?: boolean;
+    };
     if (!userInfo.email || userInfo.email_verified === false) {
       throw new Error("Google didn't return a verified email address for this account.");
     }
 
-    await saveGoogleGmailCredentials(context.supabase, context.userId, {
+    await saveGoogleGmailCredentials(context.userId, {
       access_token: token.accessToken,
       refresh_token: refreshToken,
-      expires_at: token.expiresAt,
+      expiry_date: token.expiresAt,
       email: userInfo.email,
     });
     return { ok: true };
@@ -100,19 +118,19 @@ export const completeGmailConnection = createServerFn({ method: "POST" })
 export const getGmailConnection = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const credentials = await loadGoogleGmailCredentials(context.supabase, context.userId);
+    const credentials = await loadGoogleGmailCredentials(context.userId);
     if (!credentials) return { connected: false as const };
 
     try {
       const config = getGoogleConfig();
-      let fresh = await ensureFreshGoogleCredentials(context.supabase, context.userId, credentials, config);
+      let fresh = await ensureFreshGoogleCredentials(context.userId, credentials, config);
       let profile: { emailAddress?: string };
       try {
         profile = await getGoogleGmailProfile(fresh.access_token);
       } catch (error) {
         if (!(error instanceof GoogleApiError) || error.status !== 401) throw error;
         fresh = await refreshGoogleAccessToken(fresh, config);
-        await saveGoogleGmailCredentials(context.supabase, context.userId, fresh);
+        await saveGoogleGmailCredentials(context.userId, fresh);
         profile = await getGoogleGmailProfile(fresh.access_token);
       }
       return { connected: true as const, email: profile.emailAddress ?? credentials.email };
@@ -127,11 +145,15 @@ export const getGmailConnection = createServerFn({ method: "GET" })
 export const disconnectGmail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const credentials = await loadGoogleGmailCredentials(context.supabase, context.userId);
+    const credentials = await loadGoogleGmailCredentials(context.userId);
     if (credentials) {
-      await revokeGoogleToken(credentials.refresh_token).catch(() => undefined);
+      try {
+        await revokeGoogleToken(credentials.refresh_token);
+      } catch (error) {
+        console.error("Google token revocation request failed during Gmail disconnection.", error);
+      }
     }
-    await deleteGoogleGmailCredentials(context.supabase, context.userId);
+    await deleteGoogleGmailCredentials(context.userId);
     return { ok: true };
   });
 
@@ -146,28 +168,26 @@ export type GmailInternshipMessage = {
 export const getGmailInternshipMessages = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const credentials = await loadGoogleGmailCredentials(context.supabase, context.userId);
+    const credentials = await loadGoogleGmailCredentials(context.userId);
     if (!credentials) {
       return { connected: false as const, messages: [] as GmailInternshipMessage[] };
     }
 
     const config = getGoogleConfig();
     try {
-      let fresh = await ensureFreshGoogleCredentials(context.supabase, context.userId, credentials, config);
+      let fresh = await ensureFreshGoogleCredentials(context.userId, credentials, config);
       let messages: GmailInternshipMessage[];
       try {
         messages = await listGoogleInternshipMessages(fresh.access_token);
       } catch (error) {
         if (!(error instanceof GoogleApiError) || error.status !== 401) throw error;
         fresh = await refreshGoogleAccessToken(fresh, config);
-        await saveGoogleGmailCredentials(context.supabase, context.userId, fresh);
+        await saveGoogleGmailCredentials(context.userId, fresh);
         messages = await listGoogleInternshipMessages(fresh.access_token);
       }
       return { connected: true as const, messages };
     } catch (error) {
-      if (
-        error instanceof GoogleTokenError && error.providerCode === "invalid_grant"
-      ) {
+      if (error instanceof GoogleTokenError && error.providerCode === "invalid_grant") {
         return {
           connected: false as const,
           reconnectRequired: true,
