@@ -11,6 +11,7 @@ export type GoogleGmailCredentials = {
   refresh_token: string;
   expiry_date: number;
   email: string;
+  scopes?: string[];
 };
 
 export type GoogleOAuthConfig = {
@@ -22,6 +23,7 @@ export class GoogleTokenError extends Error {
   constructor(
     message: string,
     readonly providerCode?: string,
+    readonly status?: number,
   ) {
     super(message);
   }
@@ -31,9 +33,35 @@ export class GoogleApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    readonly providerCode?: string,
   ) {
     super(message);
   }
+}
+
+function safeProviderCode(value: unknown): string | undefined {
+  return typeof value === "string" && /^[A-Za-z0-9_]{1,64}$/.test(value) ? value : undefined;
+}
+
+export function logGmailFailure(stage: string, error: unknown): void {
+  const details: Record<string, string | number> = {
+    stage,
+    errorType: error instanceof Error ? error.name : typeof error,
+  };
+  if (error instanceof GoogleApiError) {
+    details["status"] = error.status;
+    if (error.providerCode) details["providerCode"] = error.providerCode;
+  } else if (error instanceof GoogleTokenError) {
+    if (typeof error.status === "number") details["status"] = error.status;
+    const providerCode = safeProviderCode(error.providerCode);
+    if (providerCode) details["providerCode"] = providerCode;
+  } else if (error && typeof error === "object") {
+    const record = error as Record<string, unknown>;
+    const code = safeProviderCode(record["code"]);
+    if (code) details["providerCode"] = code;
+    if (typeof record["status"] === "number") details["status"] = record["status"];
+  }
+  console.error("[Gmail] Request failed", details);
 }
 
 export async function loadGoogleGmailCredentials(
@@ -49,7 +77,9 @@ export async function loadGoogleGmailCredentials(
   if (error) throw error;
   if (!data) return null;
   const decrypted = decryptConnectionKey(data.connection_key_ciphertext);
-  return parseGoogleGmailCredentials(decrypted);
+  const credentials = parseGoogleGmailCredentials(decrypted);
+  if (!credentials) console.warn("[Gmail] Stored credential record has an unsupported format.");
+  return credentials;
 }
 
 export async function saveGoogleGmailCredentials(
@@ -143,22 +173,75 @@ export function isValidGoogleOAuthState(
 }
 
 async function readTokenResponse(response: Response): Promise<Record<string, unknown>> {
-  const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+  let body: Record<string, unknown>;
+  try {
+    body = (await response.json()) as Record<string, unknown>;
+  } catch {
+    throw new GoogleTokenError(
+      "Google returned an invalid token response.",
+      "invalid_response",
+      response.status,
+    );
+  }
   if (!response.ok) {
     const providerCode = typeof body["error"] === "string" ? body["error"] : undefined;
-    console.error(
-      `Google OAuth request failed [${response.status}]${providerCode ? `: ${providerCode}` : ""}`,
+    throw new GoogleTokenError(
+      "Google authorization could not be completed.",
+      providerCode,
+      response.status,
     );
-    throw new GoogleTokenError("Google authorization could not be completed.", providerCode);
   }
   return body;
+}
+
+function parseScopes(value: unknown): string[] | undefined {
+  return typeof value === "string"
+    ? [...new Set(value.split(/\s+/).filter((scope) => scope.length > 0))]
+    : undefined;
+}
+
+async function getGoogleTokenScopes(accessToken: string): Promise<string[]> {
+  const url = new URL("https://oauth2.googleapis.com/tokeninfo");
+  url.searchParams.set("access_token", accessToken);
+  const response = await fetch(url);
+  const body = await readTokenResponse(response);
+  const scopes = parseScopes(body["scope"]);
+  if (!scopes) {
+    throw new GoogleTokenError(
+      "Google did not confirm the granted Gmail permissions.",
+      "missing_scope",
+    );
+  }
+  return scopes;
+}
+
+export async function ensureGmailReadScope(
+  userId: string,
+  credentials: GoogleGmailCredentials,
+  supabase: SupabaseClient<Database>,
+): Promise<GoogleGmailCredentials> {
+  const scopes = credentials.scopes ?? (await getGoogleTokenScopes(credentials.access_token));
+  if (!scopes.includes(GOOGLE_GMAIL_SCOPE)) {
+    throw new GoogleTokenError("Gmail read permission was not granted.", "insufficient_scope");
+  }
+  if (!credentials.scopes) {
+    const verified = { ...credentials, scopes };
+    await saveGoogleGmailCredentials(userId, verified, supabase);
+    return verified;
+  }
+  return credentials;
 }
 
 export async function exchangeGoogleCode(
   code: string,
   redirectUri: string,
   config: GoogleOAuthConfig,
-): Promise<{ accessToken: string; refreshToken: string | null; expiresAt: number }> {
+): Promise<{
+  accessToken: string;
+  refreshToken: string | null;
+  expiresAt: number;
+  scopes: string[];
+}> {
   const response = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -174,10 +257,12 @@ export async function exchangeGoogleCode(
   if (typeof body["access_token"] !== "string" || typeof body["expires_in"] !== "number") {
     throw new GoogleTokenError("Google returned an incomplete authorization response.");
   }
+  const scopes = parseScopes(body["scope"]) ?? (await getGoogleTokenScopes(body["access_token"]));
   return {
     accessToken: body["access_token"],
     refreshToken: typeof body["refresh_token"] === "string" ? body["refresh_token"] : null,
     expiresAt: Date.now() + body["expires_in"] * 1000,
+    scopes,
   };
 }
 
@@ -199,12 +284,14 @@ export async function refreshGoogleAccessToken(
   if (typeof body["access_token"] !== "string" || typeof body["expires_in"] !== "number") {
     throw new GoogleTokenError("Google returned an incomplete token refresh response.");
   }
+  const scopes = parseScopes(body["scope"]) ?? credentials.scopes;
   return {
     ...credentials,
     access_token: body["access_token"],
     refresh_token:
       typeof body["refresh_token"] === "string" ? body["refresh_token"] : credentials.refresh_token,
     expiry_date: Date.now() + body["expires_in"] * 1000,
+    ...(scopes ? { scopes } : {}),
   };
 }
 
@@ -214,10 +301,15 @@ export function parseGoogleGmailCredentials(value: string): GoogleGmailCredentia
     const expiryDate = parsed.expiry_date ?? parsed.expires_at;
     if (
       typeof parsed.access_token !== "string" ||
+      !parsed.access_token ||
       typeof parsed.refresh_token !== "string" ||
+      !parsed.refresh_token ||
       typeof expiryDate !== "number" ||
       !Number.isFinite(expiryDate) ||
-      typeof parsed.email !== "string"
+      typeof parsed.email !== "string" ||
+      (parsed.scopes !== undefined &&
+        (!Array.isArray(parsed.scopes) ||
+          !parsed.scopes.every((scope) => typeof scope === "string")))
     ) {
       return null;
     }
@@ -226,6 +318,7 @@ export function parseGoogleGmailCredentials(value: string): GoogleGmailCredentia
       refresh_token: parsed.refresh_token,
       expiry_date: expiryDate,
       email: parsed.email,
+      ...(parsed.scopes ? { scopes: parsed.scopes } : {}),
     };
   } catch {
     // Older rows contain a Lovable connector handle and require a fresh direct authorization.
@@ -239,8 +332,24 @@ export async function getGoogleGmailProfile(
   const response = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/profile", {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
-  if (!response.ok) throw new GoogleApiError("Gmail profile could not be loaded.", response.status);
+  if (!response.ok) {
+    throw await googleApiError(response, "Gmail profile could not be loaded.");
+  }
   return (await response.json()) as { emailAddress?: string };
+}
+
+async function googleApiError(response: Response, message: string): Promise<GoogleApiError> {
+  let providerCode: string | undefined;
+  try {
+    const body = (await response.clone().json()) as {
+      error?: { status?: unknown; errors?: { reason?: unknown }[] };
+    };
+    providerCode =
+      safeProviderCode(body.error?.errors?.[0]?.reason) ?? safeProviderCode(body.error?.status);
+  } catch {
+    // The status remains useful when the provider returns a non-JSON response.
+  }
+  return new GoogleApiError(message, response.status, providerCode);
 }
 
 export async function ensureFreshGoogleCredentials(
@@ -273,8 +382,9 @@ export async function listGoogleInternshipMessages(
     `https://gmail.googleapis.com/gmail/v1/users/me/messages?${query.toString()}`,
     { headers: { Authorization: `Bearer ${accessToken}` } },
   );
-  if (!listResponse.ok)
-    throw new GoogleApiError("Gmail messages could not be loaded.", listResponse.status);
+  if (!listResponse.ok) {
+    throw await googleApiError(listResponse, "Gmail messages could not be loaded.");
+  }
   const list = (await listResponse.json()) as { messages?: { id: string }[] };
 
   const messages = await Promise.all(
@@ -291,7 +401,8 @@ export async function listGoogleInternshipMessages(
       );
       if (!response.ok) {
         if (response.status === 401) throw new GoogleApiError("Gmail authorization expired.", 401);
-        return null;
+        if (response.status === 404) return null;
+        throw await googleApiError(response, "A Gmail message could not be loaded.");
       }
       const message = (await response.json()) as {
         id: string;

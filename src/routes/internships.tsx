@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { Briefcase, CalendarClock, Inbox, Mail, Sparkles } from "lucide-react";
 
 import { getGmailInternshipMessages } from "@/lib/gmail.functions";
@@ -11,6 +11,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { listInternships, type InternshipRow } from "@/services/internships";
 import { cn } from "@/lib/utils";
+import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/internships")({
   head: () => ({
@@ -44,8 +45,7 @@ function InternshipsPage() {
   const all: InternshipRow[] = query.data ?? [];
   const list = filter === "All" ? all : all.filter((i) => i.status === filter);
   const best = all.length ? Math.max(...all.map((i) => i.match_score)) : 0;
-  const unauthenticated =
-    query.isError && /sign in/i.test((query.error as Error)?.message ?? "");
+  const unauthenticated = query.isError && /sign in/i.test((query.error as Error)?.message ?? "");
 
   return (
     <div className="space-y-6">
@@ -97,9 +97,7 @@ function InternshipsPage() {
         ) : list.length === 0 ? (
           <div className="flex flex-col items-center gap-2 py-12 text-center">
             <Inbox className="size-8 text-muted-foreground/50" />
-            <p className="text-sm text-muted-foreground">
-              No internship opportunities found yet.
-            </p>
+            <p className="text-sm text-muted-foreground">No internship opportunities found yet.</p>
             <p className="max-w-sm text-xs text-muted-foreground/70">
               When Nexa finds real postings that match your skills, they'll appear here.
             </p>
@@ -113,12 +111,27 @@ function InternshipsPage() {
         )}
       </Panel>
 
-      <GmailUpdatesPanel signedIn={!unauthenticated} />
+      <GmailUpdatesPanel />
     </div>
   );
 }
 
-function GmailUpdatesPanel({ signedIn }: { signedIn: boolean }) {
+function GmailUpdatesPanel() {
+  const queryClient = useQueryClient();
+  const sessionQuery = useQuery({
+    queryKey: ["auth-session"],
+    queryFn: async () => (await supabase.auth.getSession()).data.session,
+    retry: false,
+  });
+
+  useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      queryClient.setQueryData(["auth-session"], session);
+    });
+    return () => data.subscription.unsubscribe();
+  }, [queryClient]);
+
+  const signedIn = Boolean(sessionQuery.data);
   const gmail = useQuery({
     queryKey: ["gmail-internship-messages"],
     queryFn: () => getGmailInternshipMessages(),
@@ -129,7 +142,13 @@ function GmailUpdatesPanel({ signedIn }: { signedIn: boolean }) {
 
   return (
     <Panel title="Email updates" hint="From your connected Gmail">
-      {!signedIn ? (
+      {sessionQuery.isLoading ? (
+        <div className="space-y-2">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <Skeleton key={i} className="h-14 w-full rounded-xl" />
+          ))}
+        </div>
+      ) : !signedIn ? (
         <p className="py-6 text-center text-sm text-muted-foreground">
           Sign in to see internship emails from your Gmail.
         </p>

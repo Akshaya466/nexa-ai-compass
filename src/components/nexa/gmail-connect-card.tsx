@@ -125,7 +125,12 @@ export function GmailConnectCard() {
   });
 
   const connected = connectionQuery.data?.connected === true;
-  const reconnect = connectionQuery.data?.reconnectRequired === true;
+  const connectedEmail =
+    connectionQuery.data?.connected === true ? connectionQuery.data.email : undefined;
+  const reconnect =
+    connectionQuery.data !== undefined &&
+    "reconnectRequired" in connectionQuery.data &&
+    connectionQuery.data.reconnectRequired;
 
   return (
     <div className="rounded-xl border border-border bg-secondary/40 p-4">
@@ -138,15 +143,17 @@ export function GmailConnectCard() {
           <p className="mt-1 text-xs text-muted-foreground">
             {!signedIn
               ? "Sign in to Nexa to connect Gmail"
-              : connectionQuery.isLoading
-                ? "Checking connection…"
-                : connected
-                  ? connectionQuery.data?.email
-                    ? `Gmail connected · ${connectionQuery.data.email}`
-                    : "Gmail connected"
-                  : reconnect
-                    ? "Your Gmail access needs to be renewed"
-                    : "Not connected"}
+              : connectionQuery.isError
+                ? "Couldn't verify the Gmail connection"
+                : connectionQuery.isLoading
+                  ? "Checking connection…"
+                  : connected
+                    ? connectedEmail
+                      ? `Gmail connected · ${connectedEmail}`
+                      : "Gmail connected"
+                    : reconnect
+                      ? "Your Gmail access needs to be renewed"
+                      : "Not connected"}
           </p>
         </div>
       </div>
