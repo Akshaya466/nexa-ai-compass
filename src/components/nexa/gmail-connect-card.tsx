@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Mail } from "lucide-react";
 import { toast } from "sonner";
 
@@ -64,6 +64,14 @@ export function GmailConnectCard() {
     queryFn: async () => (await supabase.auth.getSession()).data.session,
     retry: false,
   });
+
+  useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      queryClient.setQueryData(["auth-session"], session);
+    });
+    return () => data.subscription.unsubscribe();
+  }, [queryClient]);
+
   const signedIn = Boolean(sessionQuery.data);
 
   const connectionQuery = useQuery({
@@ -85,8 +93,16 @@ export function GmailConnectCard() {
       const completion = waitForOAuthCompletion(popup);
       popup.location.href = authorizationUrl;
       const { code, state, redirectUri } = await completion;
-      await completeGmailConnection({ data: { code, state, redirectUri } });
-      await queryClient.invalidateQueries({ queryKey: ["gmail-connection"] });
+      const result = await completeGmailConnection({ data: { code, state, redirectUri } });
+      if (!result.ok) throw new Error("The server could not confirm the Gmail connection.");
+      const connection = await queryClient.fetchQuery({
+        queryKey: ["gmail-connection"],
+        queryFn: () => getGmailConnection(),
+        staleTime: 0,
+      });
+      if (!connection.connected) {
+        throw new Error("Gmail credentials were saved, but the connection could not be verified.");
+      }
       await queryClient.invalidateQueries({ queryKey: ["gmail-internship-messages"] });
       toast.success(reconnect ? "Gmail reconnected" : "Gmail connected");
     } catch (error) {

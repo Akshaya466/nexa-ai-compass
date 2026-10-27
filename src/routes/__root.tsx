@@ -139,13 +139,24 @@ function RootComponent() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
+      // OAuth popups share this origin's auth storage with the opener. Do not
+      // let a popup's startup check clear the opener's session.
+      if (window.opener) return;
       const { supabase } = await import("@/integrations/supabase/client");
       const { data } = await supabase.auth.getSession();
       if (!data.session || cancelled) return;
       const { error } = await supabase.auth.getUser();
-      if (error && !cancelled) {
-        await supabase.auth.signOut();
-        queryClient.clear();
+      if (error && !cancelled && (error.status === 401 || error.status === 403)) {
+        const { data: current } = await supabase.auth.getSession();
+        if (!cancelled && current.session?.access_token === data.session.access_token) {
+          await supabase.auth.signOut();
+          queryClient.clear();
+        }
+      } else if (error && !cancelled) {
+        console.error(
+          "Could not validate the Supabase session; keeping the stored session.",
+          error,
+        );
       }
     })();
     return () => {

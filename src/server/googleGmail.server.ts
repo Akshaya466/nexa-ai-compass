@@ -57,16 +57,21 @@ export async function saveGoogleGmailCredentials(
   credentials: GoogleGmailCredentials,
   supabase: SupabaseClient<Database>,
 ): Promise<void> {
-  const { error } = await supabase.from("app_user_connections").upsert(
-    {
-      user_id: userId,
-      connector_id: "google_mail",
-      connection_key_ciphertext: encryptConnectionKey(JSON.stringify(credentials)),
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: "user_id,connector_id" },
-  );
+  const { data, error } = await supabase
+    .from("app_user_connections")
+    .upsert(
+      {
+        user_id: userId,
+        connector_id: "google_mail",
+        connection_key_ciphertext: encryptConnectionKey(JSON.stringify(credentials)),
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "user_id,connector_id" },
+    )
+    .select("id")
+    .single();
   if (error) throw error;
+  if (!data?.id) throw new Error("Gmail credentials could not be confirmed as saved.");
 }
 
 export async function deleteGoogleGmailCredentials(
