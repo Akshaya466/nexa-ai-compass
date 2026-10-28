@@ -45,13 +45,64 @@ export const todayISO = () => {
 
 /** Daily sections and their exact start-time ranges. */
 export const ROUTINE_BUCKETS = [
-  { name: "Late Night", range: "12:00 AM–4:59 AM" },
-  { name: "Morning", range: "5:00 AM–11:59 AM" },
-  { name: "Afternoon", range: "12:00 PM–4:59 PM" },
-  { name: "Evening", range: "5:00 PM–11:59 PM" },
+  {
+    name: "Late Night",
+    range: "12:00 AM–4:59 AM",
+    defaultStartTime: "00:00",
+    defaultEndTime: "01:00",
+  },
+  {
+    name: "Morning",
+    range: "5:00 AM–11:59 AM",
+    defaultStartTime: "06:00",
+    defaultEndTime: "07:00",
+  },
+  {
+    name: "Afternoon",
+    range: "12:00 PM–4:59 PM",
+    defaultStartTime: "13:00",
+    defaultEndTime: "14:00",
+  },
+  {
+    name: "Evening",
+    range: "5:00 PM–11:59 PM",
+    defaultStartTime: "18:00",
+    defaultEndTime: "19:00",
+  },
 ] as const;
 
 export type RoutineBucket = (typeof ROUTINE_BUCKETS)[number]["name"];
+
+function timeInMinutes(value: string | null): number | undefined {
+  const time = value?.slice(0, 5);
+  if (!time || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return undefined;
+  const hours = Number(time.slice(0, 2));
+  const minutes = Number(time.slice(3, 5));
+  return hours * 60 + minutes;
+}
+
+export function bucketForTime(startTime: string | null): RoutineBucket {
+  const minutes = timeInMinutes(startTime) ?? 9 * 60;
+  if (minutes < 5 * 60) return "Late Night";
+  if (minutes < 12 * 60) return "Morning";
+  if (minutes < 17 * 60) return "Afternoon";
+  return "Evening";
+}
+
+export function timeBelongsToBucket(time: string, bucket: RoutineBucket): boolean {
+  const minutes = timeInMinutes(time);
+  if (minutes === undefined) return false;
+  switch (bucket) {
+    case "Late Night":
+      return minutes < 5 * 60;
+    case "Morning":
+      return minutes >= 5 * 60 && minutes < 12 * 60;
+    case "Afternoon":
+      return minutes >= 12 * 60 && minutes < 17 * 60;
+    case "Evening":
+      return minutes >= 17 * 60;
+  }
+}
 
 /** Formats a database time such as "13:30:00" as "1:30 PM". */
 export const shortTime = (t: string | null) => {
@@ -66,22 +117,13 @@ export const shortTime = (t: string | null) => {
 export const timeInputValue = (t: string | null) => (t ? t.slice(0, 5) : "");
 
 export function bucketOf(task: RoutineTaskRow): RoutineBucket {
-  const startTime = task.start_time ?? "09:00";
-  const [hoursText, minutesText] = startTime.slice(0, 5).split(":");
-  const hours = Number(hoursText);
-  const minutes = Number(minutesText);
-  const timeOfDay = Number.isInteger(hours) && Number.isInteger(minutes)
-    ? hours * 60 + minutes
-    : 9 * 60;
-
-  if (timeOfDay < 5 * 60) return "Late Night";
-  if (timeOfDay < 12 * 60) return "Morning";
-  if (timeOfDay < 17 * 60) return "Afternoon";
-  return "Evening";
+  return bucketForTime(task.start_time);
 }
 
 export const completionPercent = (tasks: RoutineTaskRow[]) =>
-  tasks.length === 0 ? 0 : Math.round((tasks.filter((t) => t.completed).length / tasks.length) * 100);
+  tasks.length === 0
+    ? 0
+    : Math.round((tasks.filter((t) => t.completed).length / tasks.length) * 100);
 
 export async function requireUserId(): Promise<string> {
   const { data, error } = await supabase.auth.getUser();
@@ -89,12 +131,13 @@ export async function requireUserId(): Promise<string> {
   return data.user.id;
 }
 
-const table = () => supabase.from("routine_tasks") as never as {
-  select: (q: string) => any;
-  insert: (v: any) => any;
-  update: (v: any) => any;
-  delete: () => any;
-};
+const table = () =>
+  supabase.from("routine_tasks") as never as {
+    select: (q: string) => any;
+    insert: (v: any) => any;
+    update: (v: any) => any;
+    delete: () => any;
+  };
 
 export async function listTasks(date: string): Promise<RoutineTaskRow[]> {
   const userId = await requireUserId();
