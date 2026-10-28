@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Inbox, Mail } from "lucide-react";
+import { Inbox, Mail, Search } from "lucide-react";
 
 import { getGmailInternshipMessages } from "@/lib/gmail.functions";
 
@@ -118,6 +118,7 @@ function InternshipsPage() {
     retry: false,
   });
   const [filter, setFilter] = useState<(typeof filters)[number]>("All");
+  const [search, setSearch] = useState("");
 
   const all = buildOpenings(query.data ?? [], gmail.data);
   const list = all.filter(
@@ -125,7 +126,17 @@ function InternshipsPage() {
       opening.href &&
       (filter === "All" ||
         opening.saved?.status === filter ||
-        (filter === "New" && opening.email && !opening.saved)),
+        (filter === "New" && opening.email && !opening.saved)) &&
+      [
+        opening.saved?.role,
+        opening.saved?.company,
+        opening.saved?.location,
+        opening.saved?.mode,
+        opening.email?.role,
+        opening.email?.company,
+        opening.email?.location,
+        opening.email?.sourceEmail,
+      ].some((value) => value?.toLowerCase().includes(search.trim().toLowerCase()) ?? false),
   );
   const loading = sessionQuery.isLoading || (signedIn && (query.isLoading || gmail.isLoading));
   const unlinkedSavedCount = all.filter((opening) => opening.saved && !opening.href).length;
@@ -133,25 +144,26 @@ function InternshipsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Internships"
-        title="Opportunity pipeline"
-        description="Nexa scores each posting against the skills your courses and projects already prove."
+        title="Internships"
+        description="Explore opportunities from your saved listings and connected inbox."
       />
 
       <Panel
         title="All openings"
+        hint={`${list.length} ${list.length === 1 ? "opportunity" : "opportunities"}`}
         action={
-          <div className="flex shrink-0 flex-wrap gap-1">
+          <div className="flex flex-wrap justify-end gap-1">
             {filters.map((f) => (
               <button
                 key={f}
                 type="button"
                 onClick={() => setFilter(f)}
+                aria-pressed={filter === f}
                 className={cn(
-                  "rounded-full border px-3 py-1 text-xs transition-colors",
+                  "rounded-full px-3 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                   filter === f
-                    ? "border-primary/40 bg-primary/10 text-primary"
-                    : "border-border text-muted-foreground hover:bg-secondary/60",
+                    ? "bg-primary/10 text-primary"
+                    : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground",
                 )}
               >
                 {f}
@@ -160,10 +172,24 @@ function InternshipsPage() {
           </div>
         }
       >
+        <label className="relative mb-4 block w-full sm:max-w-xs">
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+          />
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search roles or companies"
+            aria-label="Search internships"
+            className="h-9 w-full rounded-lg border border-input bg-background/60 pl-9 pr-3 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-primary"
+          />
+        </label>
         {loading ? (
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-3 md:grid-cols-2">
             {Array.from({ length: 3 }).map((_, i) => (
-              <Skeleton key={i} className="h-32 w-full rounded-xl" />
+              <Skeleton key={i} className="h-36 w-full rounded-xl" />
             ))}
           </div>
         ) : !signedIn ? (
@@ -180,14 +206,19 @@ function InternshipsPage() {
         ) : list.length === 0 ? (
           <div className="flex flex-col items-center gap-2 py-12 text-center">
             <Inbox className="size-8 text-muted-foreground/50" />
-            <p className="text-sm text-muted-foreground">No linkable internship openings found.</p>
+            <p className="text-sm text-muted-foreground">
+              {search
+                ? "No opportunities match your search."
+                : "No linkable internship openings found."}
+            </p>
             <p className="max-w-sm text-xs text-muted-foreground/70">
-              Connect Gmail and look for an email that names an internship role and company.
-              Openings need an application link or a source Gmail message to be listed.
+              {search
+                ? "Try another role, company, or location."
+                : "Connect Gmail or save an opening with a genuine application link to see it here."}
             </p>
           </div>
         ) : (
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-3 md:grid-cols-2">
             {list.map((opening) => {
               if (!opening.href) return null;
               if (opening.email) {
@@ -281,23 +312,30 @@ function GmailUpdatesPanel({
           No internship-related emails in the last 90 days.
         </p>
       ) : (
-        <ul className="divide-y divide-border">
+        <ul className="divide-y divide-border/70">
           {data.messages.map((message, index) => {
             const content = (
-              <>
-                <div className="flex items-baseline justify-between gap-3">
-                  <p className="truncate text-sm font-medium">
-                    {message.subject || "Email update"}
+              <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
+                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-secondary/70 text-muted-foreground">
+                  <Mail aria-hidden="true" className="size-4" />
+                </span>
+                <div className="min-w-0">
+                  <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                    <p className="truncate text-sm font-medium">
+                      {message.subject || "Email update"}
+                    </p>
+                    <span className="truncate text-xs text-muted-foreground">{message.from}</span>
+                  </div>
+                  <p className="mt-0.5 truncate text-xs text-muted-foreground/80">
+                    {message.snippet}
                   </p>
-                  <span className="shrink-0 text-xs text-muted-foreground">
-                    {message.date ? new Date(message.date).toLocaleDateString() : ""}
-                  </span>
                 </div>
-                <p className="truncate text-xs text-muted-foreground">{message.from}</p>
-                <p className="mt-1 line-clamp-2 text-xs text-muted-foreground/80">
-                  {message.snippet}
-                </p>
-              </>
+                <span className="shrink-0 text-xs text-muted-foreground">
+                  {message.date && !Number.isNaN(new Date(message.date).getTime())
+                    ? new Date(message.date).toLocaleDateString()
+                    : ""}
+                </span>
+              </div>
             );
             const href = message.id
               ? `https://mail.google.com/mail/u/0/#all/${encodeURIComponent(message.id)}`

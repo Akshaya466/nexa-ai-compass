@@ -1,4 +1,4 @@
-import { Check, Clock } from "lucide-react";
+import { ArrowUpRight, BriefcaseBusiness, Check, Clock, MapPin } from "lucide-react";
 
 import { Panel, StatusBadge, Tag } from "@/components/nexa/primitives";
 import { ProgressBar } from "@/components/ui/progress-bar";
@@ -103,42 +103,61 @@ export function ProjectCard({ project }: { project: Project }) {
 }
 
 export function InternshipCard({ item, href }: { item: InternshipRow; href?: string | undefined }) {
-  const meta = [item.company, item.location ?? item.mode].filter(Boolean).join(" · ");
+  const content = <InternshipCardContent item={item} />;
   return (
-    <article className="panel hover-lift p-4">
+    <>
       {href ? (
         <a
           href={href}
           target="_blank"
           rel="noopener noreferrer"
           aria-label={`Open ${item.role} at ${item.company}`}
-          className="block cursor-pointer rounded-lg transition-colors hover:bg-secondary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="panel hover-lift group flex min-h-40 flex-col justify-between rounded-xl p-5 transition-colors hover:bg-secondary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
-          <InternshipCardContent item={item} meta={meta} />
+          {content}
+          <span className="mt-5 inline-flex items-center gap-1 self-start text-xs font-medium text-primary">
+            Open application{" "}
+            <ArrowUpRight
+              aria-hidden="true"
+              className="size-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+            />
+          </span>
         </a>
       ) : (
-        <InternshipCardContent item={item} meta={meta} />
+        <article className="panel min-h-40 rounded-xl p-5">{content}</article>
       )}
-    </article>
+    </>
   );
 }
 
-function InternshipCardContent({ item, meta }: { item: InternshipRow; meta: string }) {
+function InternshipCardContent({ item }: { item: InternshipRow }) {
   return (
     <>
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
         <div className="min-w-0">
-          <h3 className="truncate text-sm font-semibold">{item.role}</h3>
-          <p className="truncate text-xs text-muted-foreground">{meta}</p>
+          <h3 className="line-clamp-2 text-base font-semibold">{item.role}</h3>
+          <p className="mt-1 truncate text-sm text-muted-foreground">{item.company}</p>
         </div>
         <StatusBadge status={item.status} />
       </div>
-      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-        {item.stipend && <span className="text-foreground">{item.stipend}</span>}
-        <span>Closes {formatDeadline(item.deadline)}</span>
+      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
+        {(item.location || item.mode) && (
+          <span className="inline-flex items-center gap-1.5">
+            <MapPin aria-hidden="true" className="size-3.5" />
+            {[item.location, item.mode].filter(Boolean).join(" · ")}
+          </span>
+        )}
+        {item.stipend && (
+          <span className="inline-flex items-center gap-1.5">
+            <BriefcaseBusiness aria-hidden="true" className="size-3.5" />
+            {item.stipend}
+          </span>
+        )}
+        {item.deadline && <span>Closes {formatDeadline(item.deadline)}</span>}
+        <span>Source · Saved listing</span>
       </div>
       {item.skills.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="mt-4 flex flex-wrap gap-2">
           {item.skills.map((t) => (
             <Tag key={t}>{t}</Tag>
           ))}
@@ -157,7 +176,7 @@ export function GmailInternshipCard({
   href: string;
   saved?: InternshipRow | undefined;
 }) {
-  const meta = [opportunity.company, opportunity.location ?? saved?.location ?? saved?.mode]
+  const meta = [opportunity.company, opportunity.location ?? saved?.location]
     .filter(Boolean)
     .join(" · ");
   return (
@@ -166,26 +185,34 @@ export function GmailInternshipCard({
       target="_blank"
       rel="noopener noreferrer"
       aria-label={`Open ${opportunity.role} at ${opportunity.company}`}
-      className="panel hover-lift block cursor-pointer rounded-xl p-4 transition-colors hover:bg-secondary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      className="panel hover-lift group flex min-h-40 flex-col justify-between rounded-xl p-5 transition-colors hover:bg-secondary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
     >
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
         <div className="min-w-0">
-          <h3 className="truncate text-sm font-semibold">{opportunity.role}</h3>
-          <p className="truncate text-xs text-muted-foreground">{meta}</p>
+          <h3 className="line-clamp-2 text-base font-semibold">{opportunity.role}</h3>
+          <p className="mt-1 truncate text-sm text-muted-foreground">{meta}</p>
         </div>
         {saved && <StatusBadge status={saved.status} />}
       </div>
-      {saved?.stipend && <p className="mt-3 text-xs text-foreground">{saved.stipend}</p>}
-      <p className="mt-3 truncate text-xs text-muted-foreground" title={opportunity.sourceEmail}>
-        Source · {opportunity.sourceEmail}
-      </p>
+      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
+        {saved?.mode && <span>{saved.mode}</span>}
+        {saved?.stipend && <span>{saved.stipend}</span>}
+        <span>Source · Connected Gmail</span>
+      </div>
       {saved?.skills.length ? (
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="mt-4 flex flex-wrap gap-2">
           {saved.skills.map((skill) => (
             <Tag key={skill}>{skill}</Tag>
           ))}
         </div>
       ) : null}
+      <span className="mt-5 inline-flex items-center gap-1 self-start text-xs font-medium text-primary">
+        Open opportunity{" "}
+        <ArrowUpRight
+          aria-hidden="true"
+          className="size-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+        />
+      </span>
     </a>
   );
 }
