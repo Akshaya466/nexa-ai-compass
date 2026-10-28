@@ -45,7 +45,7 @@ Instead of switching between multiple tools, students can use Nexa as a central 
 
 ## Live Application
 
-Visit Nexa: https://nexa-ai-compass.vercel.app/
+Visit Nexa: https://nexa-ai-personal.vercel.app/
 
 ## Project Status
 

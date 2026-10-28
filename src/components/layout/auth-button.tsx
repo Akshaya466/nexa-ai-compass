@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 
-export function AuthButton() {
+export function AuthButton({ showEmail = true }: { showEmail?: boolean }) {
   const queryClient = useQueryClient();
   const [email, setEmail] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
@@ -34,9 +34,11 @@ export function AuthButton() {
 
   return (
     <div className="ml-auto flex shrink-0 items-center gap-3">
-      <span className="hidden max-w-[200px] truncate text-xs text-muted-foreground sm:block">
-        {email}
-      </span>
+      {showEmail && (
+        <span className="hidden max-w-[200px] truncate text-xs text-muted-foreground sm:block">
+          {email}
+        </span>
+      )}
       <Button
         size="sm"
         variant="outline"

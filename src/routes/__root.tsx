@@ -6,6 +6,7 @@ import {
   useRouter,
   HeadContent,
   Scripts,
+  useRouterState,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
@@ -131,6 +132,7 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const pathname = useRouterState({ select: (routerState) => routerState.location.pathname });
 
   // A session stored in this browser can outlive its account (deleted user or
   // rotated keys). Its token then fails every server call with
@@ -175,7 +177,7 @@ function RootComponent() {
               <span className="min-w-0 truncate font-display text-sm font-semibold tracking-tight">
                 Nexa
               </span>
-              <AuthButton />
+              <AuthButton showEmail={pathname !== "/chat"} />
             </header>
             <main className="min-w-0 flex-1 px-3 py-5 sm:px-6 sm:py-8">
               {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}

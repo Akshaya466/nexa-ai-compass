@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Clock, Pencil, Plus, Trash2 } from "lucide-react";
+import { Check, Pencil, Plus, Trash2 } from "lucide-react";
 import type { FormEvent } from "react";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -82,6 +82,86 @@ const emptyForm = (date: string): RoutineTaskInput => ({
   note: "",
 });
 
+function TaskTimelineRow({
+  task,
+  disabled,
+  onToggle,
+  onEdit,
+  onDelete,
+  unscheduled = false,
+}: {
+  task: RoutineTaskRow;
+  disabled: boolean;
+  onToggle: () => void;
+  onEdit: () => void;
+  onDelete: () => void;
+  unscheduled?: boolean;
+}) {
+  return (
+    <div
+      className={cn(
+        "group flex min-w-0 items-start gap-2 rounded-xl border border-border/70 bg-secondary/20 p-3 transition-colors hover:bg-secondary/40 sm:gap-3",
+        task.completed && "bg-secondary/30",
+      )}
+    >
+      <button
+        type="button"
+        role="checkbox"
+        aria-checked={task.completed}
+        aria-label={`${task.completed ? "Mark incomplete" : "Mark complete"}: ${task.task_name}`}
+        disabled={disabled}
+        onClick={onToggle}
+        className={cn(
+          "mt-0.5 grid size-5 shrink-0 place-items-center rounded-md border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-wait disabled:opacity-60",
+          task.completed
+            ? "border-primary bg-primary text-primary-foreground"
+            : "border-border hover:border-primary/60",
+        )}
+      >
+        {task.completed && <Check aria-hidden="true" className="size-3.5" />}
+      </button>
+
+      <div className="min-w-0 flex-1">
+        <p
+          className={cn(
+            "break-words text-sm font-medium leading-snug",
+            task.completed && "text-muted-foreground line-through",
+          )}
+        >
+          {task.task_name}
+        </p>
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+          {unscheduled && (
+            <span className="text-xs text-muted-foreground">
+              No start time{task.end_time ? ` · Ends ${shortTime(task.end_time)}` : ""}
+            </span>
+          )}
+          {task.category && <Tag>{task.category}</Tag>}
+          <Tag>{task.priority} priority</Tag>
+          {task.completed && <span className="text-xs text-primary">Completed</span>}
+        </div>
+        {task.note && (
+          <p className="mt-1.5 break-words text-xs text-muted-foreground">{task.note}</p>
+        )}
+      </div>
+
+      <div className="flex shrink-0">
+        <Button size="icon" variant="ghost" aria-label={`Edit ${task.task_name}`} onClick={onEdit}>
+          <Pencil aria-hidden="true" className="size-4" />
+        </Button>
+        <Button
+          size="icon"
+          variant="ghost"
+          aria-label={`Delete ${task.task_name}`}
+          onClick={onDelete}
+        >
+          <Trash2 aria-hidden="true" className="size-4" />
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 function RoutinePage() {
   const queryClient = useQueryClient();
   const [date, setDate] = useState(todayISO);
@@ -140,13 +220,16 @@ function RoutinePage() {
     onError: (e: Error) => toast.error(e.message),
   });
 
-  const groups = useMemo(
+  const scheduledTasks = useMemo(
     () =>
-      Object.fromEntries(
-        ROUTINE_BUCKETS.map(({ name }) => [name, tasks.filter((task) => bucketOf(task) === name)]),
-      ) as Record<RoutineBucket, RoutineTaskRow[]>,
+      [...tasks.filter((task) => Boolean(task.start_time))].sort(
+        (a, b) =>
+          (a.start_time ?? "").slice(0, 5).localeCompare((b.start_time ?? "").slice(0, 5)) ||
+          a.created_at.localeCompare(b.created_at),
+      ),
     [tasks],
   );
+  const unscheduledTasks = useMemo(() => tasks.filter((task) => !task.start_time), [tasks]);
 
   const openNew = () => {
     setEditing(null);
@@ -274,86 +357,69 @@ function RoutinePage() {
           ))}
         </div>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {ROUTINE_BUCKETS.map(({ name, range }) => {
-            const items = groups[name];
-            return (
-              <Panel key={name} title={name} hint={range} className="p-3 sm:p-4">
-                {items.length ? (
-                  <ol className="space-y-1">
-                    {items.map((task) => (
-                      <li
-                        key={task.id}
-                        className="flex items-start gap-2 rounded-lg px-1 py-1.5 transition-colors hover:bg-secondary/30"
-                      >
-                        <button
-                          type="button"
-                          role="checkbox"
-                          aria-checked={task.completed}
-                          aria-label={`${task.completed ? "Mark incomplete" : "Mark complete"}: ${task.task_name}`}
-                          disabled={toggleMutation.isPending}
-                          onClick={() => toggleMutation.mutate(task)}
-                          className={cn(
-                            "mt-0.5 grid size-5 shrink-0 place-items-center rounded-md border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-wait disabled:opacity-60",
-                            task.completed
-                              ? "border-primary bg-primary text-primary-foreground"
-                              : "border-border hover:border-primary/60",
-                          )}
-                        >
-                          {task.completed && <Check aria-hidden="true" className="size-3.5" />}
-                        </button>
-                        <div className="min-w-0 flex-1">
-                          <p
-                            className={cn(
-                              "break-words text-sm font-medium leading-snug",
-                              task.completed && "text-muted-foreground line-through",
-                            )}
-                          >
-                            {task.task_name}
-                          </p>
-                          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-                            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                              <Clock aria-hidden="true" className="size-3" />
-                              {shortTime(task.start_time) || "Time not set"}
-                              {task.end_time ? `–${shortTime(task.end_time)}` : ""}
-                            </span>
-                            {task.category && <Tag>{task.category}</Tag>}
-                            <Tag>{task.priority} priority</Tag>
-                          </div>
-                          {task.note && (
-                            <p className="mt-1.5 break-words text-xs text-muted-foreground">
-                              {task.note}
-                            </p>
-                          )}
-                        </div>
-                        <div className="flex shrink-0">
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            aria-label={`Edit ${task.task_name}`}
-                            onClick={() => openEdit(task)}
-                          >
-                            <Pencil aria-hidden="true" className="size-4" />
-                          </Button>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            aria-label={`Delete ${task.task_name}`}
-                            onClick={() => deleteMutation.mutate(task.id)}
-                          >
-                            <Trash2 aria-hidden="true" className="size-4" />
-                          </Button>
-                        </div>
-                      </li>
-                    ))}
-                  </ol>
-                ) : (
-                  <p className="py-1 text-xs text-muted-foreground">Nothing scheduled.</p>
-                )}
-              </Panel>
-            );
-          })}
-        </div>
+        <Panel
+          title="Daily timeline"
+          hint={`${tasks.length} ${tasks.length === 1 ? "task" : "tasks"}`}
+        >
+          {tasks.length === 0 ? (
+            <p className="py-3 text-sm text-muted-foreground">
+              Nothing planned for this day. Add a task to get started.
+            </p>
+          ) : (
+            <ol className="space-y-2">
+              {scheduledTasks.map((task) => (
+                <li
+                  key={task.id}
+                  className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-3 sm:grid-cols-[6rem_minmax(0,1fr)]"
+                >
+                  <div className="pt-4 text-right text-xs font-medium tabular-nums text-muted-foreground">
+                    {shortTime(task.start_time)}
+                    <span className="mt-0.5 block text-[11px] font-normal">
+                      {task.end_time ? shortTime(task.end_time) : "No end"}
+                    </span>
+                  </div>
+                  <div className="min-w-0 border-l border-border pl-3 sm:pl-4">
+                    <TaskTimelineRow
+                      task={task}
+                      disabled={toggleMutation.isPending}
+                      onToggle={() => toggleMutation.mutate(task)}
+                      onEdit={() => openEdit(task)}
+                      onDelete={() => deleteMutation.mutate(task.id)}
+                    />
+                  </div>
+                </li>
+              ))}
+            </ol>
+          )}
+
+          {unscheduledTasks.length > 0 && (
+            <section
+              aria-labelledby="unscheduled-heading"
+              className={cn("mt-4", scheduledTasks.length > 0 && "border-t border-border pt-4")}
+            >
+              <h3
+                id="unscheduled-heading"
+                className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground"
+              >
+                Unscheduled
+              </h3>
+              <ol className="space-y-2">
+                {unscheduledTasks.map((task) => (
+                  <li key={task.id}>
+                    <TaskTimelineRow
+                      task={task}
+                      disabled={toggleMutation.isPending}
+                      onToggle={() => toggleMutation.mutate(task)}
+                      onEdit={() => openEdit(task)}
+                      onDelete={() => deleteMutation.mutate(task.id)}
+                      unscheduled
+                    />
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
+        </Panel>
       )}
 
       <Dialog
