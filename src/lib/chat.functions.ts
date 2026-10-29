@@ -1,7 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
-
 export type ChatRole = "user" | "assistant";
 
 export type ChatMessage = {
@@ -56,11 +55,11 @@ export const sendChatMessage = createServerFn({ method: "POST" })
     z.object({ content: z.string().trim().min(1).max(4000) }).parse(input),
   )
   .handler(async ({ data, context }) => {
-    const apiKey = process.env["LOVABLE_API_KEY"];
+    const apiKey = process.env["GROQ_API_KEY"];
     if (!apiKey) throw new Error("AI is not configured yet. Please try again later.");
 
     const { streamText, stepCountIs } = await import("ai");
-    const { createLovableResponsesProvider } = await import("@/lib/ai-gateway.server");
+    const { createGroqProvider } = await import("@/lib/ai-gateway.server");
     const { createNexaReadTools } = await import("@/lib/nexa-tools.server");
     const { createNexaWriteTools } = await import("@/lib/nexa-write-tools.server");
 
@@ -84,12 +83,12 @@ export const sendChatMessage = createServerFn({ method: "POST" })
       .single();
     if (userError) throw new Error(userError.message);
 
-    const provider = createLovableResponsesProvider(apiKey);
+    const groq = createGroqProvider(apiKey);
 
     let text = "";
     try {
       const result = streamText({
-        model: provider.responses("openai/gpt-6-astra"),
+        model: groq("openai/gpt-oss-20b"),
         system: SYSTEM_PROMPT,
         messages: [...history, { role: "user" as const, content: data.content }],
         tools: {
@@ -103,15 +102,6 @@ export const sendChatMessage = createServerFn({ method: "POST" })
           }),
         },
         stopWhen: stepCountIs(50),
-        providerOptions: {
-          openai: {
-            forceReasoning: true,
-            reasoningEffort: "low",
-            reasoningSummary: "auto",
-            store: false,
-            include: ["reasoning.encrypted_content"],
-          },
-        },
       });
       text = (await result.text).trim();
     } catch (error) {
