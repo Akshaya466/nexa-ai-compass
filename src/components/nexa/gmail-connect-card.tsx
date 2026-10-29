@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Mail } from "lucide-react";
 import { toast } from "sonner";
 
@@ -13,41 +13,31 @@ import {
 } from "@/lib/gmail.functions";
 
 function waitForOAuthCompletion(popup: Window) {
-  return new Promise<{ code: string; state: string; redirectUri: string }>((resolve, reject) => {
+  return new Promise<string | null>((resolve, reject) => {
+    let poll: number | undefined;
     const cleanup = () => {
       window.removeEventListener("message", onMessage);
-      window.clearInterval(poll);
+      if (poll !== undefined) window.clearInterval(poll);
     };
     const onMessage = (event: MessageEvent) => {
       const type = event.data?.type;
       if (
         event.origin !== window.location.origin ||
         event.source !== popup ||
-        (type !== "googleGmailOAuthComplete" && type !== "googleGmailOAuthFailed")
+        event.data?.connectorId !== "google_mail" ||
+        (type !== "appUserConnectorOAuthComplete" && type !== "appUserConnectorOAuthFailed")
       )
         return;
       cleanup();
-      if (type === "googleGmailOAuthComplete") {
-        if (
-          typeof event.data?.code === "string" &&
-          typeof event.data?.state === "string" &&
-          typeof event.data?.redirectUri === "string"
-        ) {
-          resolve({
-            code: event.data.code,
-            state: event.data.state,
-            redirectUri: event.data.redirectUri,
-          });
-        } else {
-          reject(new Error("Google returned incomplete Gmail authorization details."));
-        }
+      if (type === "appUserConnectorOAuthComplete") {
+        resolve(typeof event.data?.code === "string" ? event.data.code : null);
         return;
       }
       popup.close();
       reject(new Error("The Gmail connection failed."));
     };
     window.addEventListener("message", onMessage);
-    const poll = window.setInterval(() => {
+    poll = window.setInterval(() => {
       if (!popup.closed) return;
       cleanup();
       reject(new Error("The Gmail window was closed before finishing."));
@@ -64,14 +54,6 @@ export function GmailConnectCard() {
     queryFn: async () => (await supabase.auth.getSession()).data.session,
     retry: false,
   });
-
-  useEffect(() => {
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-      queryClient.setQueryData(["auth-session"], session);
-    });
-    return () => data.subscription.unsubscribe();
-  }, [queryClient]);
-
   const signedIn = Boolean(sessionQuery.data);
 
   const connectionQuery = useQuery({
@@ -89,20 +71,14 @@ export function GmailConnectCard() {
     }
     setBusy(true);
     try {
-      const { authorizationUrl } = await startGmailConnect();
+      const { authorizationUrl } = await startGmailConnect({
+        data: { origin: window.location.origin },
+      });
       const completion = waitForOAuthCompletion(popup);
       popup.location.href = authorizationUrl;
-      const { code, state, redirectUri } = await completion;
-      const result = await completeGmailConnection({ data: { code, state, redirectUri } });
-      if (!result.ok) throw new Error("The server could not confirm the Gmail connection.");
-      const connection = await queryClient.fetchQuery({
-        queryKey: ["gmail-connection"],
-        queryFn: () => getGmailConnection(),
-        staleTime: 0,
-      });
-      if (!connection.connected) {
-        throw new Error("Gmail credentials were saved, but the connection could not be verified.");
-      }
+      const code = await completion;
+      if (code) await completeGmailConnection({ data: { code } });
+      await queryClient.invalidateQueries({ queryKey: ["gmail-connection"] });
       await queryClient.invalidateQueries({ queryKey: ["gmail-internship-messages"] });
       toast.success(reconnect ? "Gmail reconnected" : "Gmail connected");
     } catch (error) {
@@ -125,12 +101,7 @@ export function GmailConnectCard() {
   });
 
   const connected = connectionQuery.data?.connected === true;
-  const connectedEmail =
-    connectionQuery.data?.connected === true ? connectionQuery.data.email : undefined;
-  const reconnect =
-    connectionQuery.data !== undefined &&
-    "reconnectRequired" in connectionQuery.data &&
-    connectionQuery.data.reconnectRequired;
+  const reconnect = connectionQuery.data?.reconnectRequired === true;
 
   return (
     <div className="rounded-xl border border-border bg-secondary/40 p-4">
@@ -143,17 +114,15 @@ export function GmailConnectCard() {
           <p className="mt-1 text-xs text-muted-foreground">
             {!signedIn
               ? "Sign in to Nexa to connect Gmail"
-              : connectionQuery.isError
-                ? "Couldn't verify the Gmail connection"
-                : connectionQuery.isLoading
-                  ? "Checking connection…"
-                  : connected
-                    ? connectedEmail
-                      ? `Gmail connected · ${connectedEmail}`
-                      : "Gmail connected"
-                    : reconnect
-                      ? "Your Gmail access needs to be renewed"
-                      : "Not connected"}
+              : connectionQuery.isLoading
+                ? "Checking connection…"
+                : connected
+                  ? connectionQuery.data?.email
+                    ? `Gmail connected · ${connectionQuery.data.email}`
+                    : "Gmail connected"
+                  : reconnect
+                    ? "Your Gmail access needs to be renewed"
+                    : "Not connected"}
           </p>
         </div>
       </div>

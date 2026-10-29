@@ -20,20 +20,17 @@ function OAuthReturn() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const redirectUri = `${window.location.origin}${window.location.pathname}`;
-    const notify = (
-      type: "googleGmailOAuthComplete" | "googleGmailOAuthFailed",
-      details: { code?: string; state?: string; error?: string } = {},
-    ) => {
+    const notify = (type: "googleGmailOAuthComplete" | "googleGmailOAuthFailed") => {
       window.opener?.postMessage(
         {
           type,
-          ...details,
-          redirectUri,
+          code: params.get("code"),
+          state: params.get("state"),
+          error: params.get("error"),
         },
         window.location.origin,
       );
-      window.setTimeout(() => window.close(), 100);
+      window.close();
     };
 
     if (params.has("error")) {
@@ -48,7 +45,7 @@ function OAuthReturn() {
       notify("googleGmailOAuthFailed");
       return;
     }
-    notify("googleGmailOAuthComplete", { code, state });
+    notify("googleGmailOAuthComplete");
   }, []);
 
   return (

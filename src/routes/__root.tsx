@@ -6,7 +6,6 @@ import {
   useRouter,
   HeadContent,
   Scripts,
-  useRouterState,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
@@ -132,7 +131,6 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
-  const pathname = useRouterState({ select: (routerState) => routerState.location.pathname });
 
   // A session stored in this browser can outlive its account (deleted user or
   // rotated keys). Its token then fails every server call with
@@ -141,24 +139,13 @@ function RootComponent() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      // OAuth popups share this origin's auth storage with the opener. Do not
-      // let a popup's startup check clear the opener's session.
-      if (window.opener) return;
       const { supabase } = await import("@/integrations/supabase/client");
       const { data } = await supabase.auth.getSession();
       if (!data.session || cancelled) return;
       const { error } = await supabase.auth.getUser();
-      if (error && !cancelled && (error.status === 401 || error.status === 403)) {
-        const { data: current } = await supabase.auth.getSession();
-        if (!cancelled && current.session?.access_token === data.session.access_token) {
-          await supabase.auth.signOut();
-          queryClient.clear();
-        }
-      } else if (error && !cancelled) {
-        console.error(
-          "Could not validate the Supabase session; keeping the stored session.",
-          error,
-        );
+      if (error && !cancelled) {
+        await supabase.auth.signOut();
+        queryClient.clear();
       }
     })();
     return () => {
@@ -177,7 +164,7 @@ function RootComponent() {
               <span className="min-w-0 truncate font-display text-sm font-semibold tracking-tight">
                 Nexa
               </span>
-              <AuthButton showEmail={pathname !== "/chat"} />
+              <AuthButton />
             </header>
             <main className="min-w-0 flex-1 px-3 py-5 sm:px-6 sm:py-8">
               {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}

@@ -142,9 +142,13 @@ function ProfilePanel() {
 
 function SettingsPage() {
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <Toaster />
-      <PageHeader title="Settings" />
+      <PageHeader
+        eyebrow="Settings"
+        title="Preferences"
+        description="Local-only for now. Accounts, sync and AI keys plug into the same screens later."
+      />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <ProfilePanel />
@@ -175,10 +179,17 @@ function SettingsPage() {
       </div>
 
       <Panel title="Integrations" hint="Connect your own accounts">
-        <div className="max-w-md">
+        <div className="grid gap-3 sm:grid-cols-3">
           <GmailConnectCard />
+          {["Cloud sync", "Calendar"].map((item) => (
+            <div key={item} className="rounded-xl border border-border bg-secondary/40 p-4">
+              <p className="text-sm font-medium">{item}</p>
+              <p className="mt-1 text-xs text-muted-foreground">Not connected</p>
+            </div>
+          ))}
         </div>
       </Panel>
+
     </div>
   );
 }

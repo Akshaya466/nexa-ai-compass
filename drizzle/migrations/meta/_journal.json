@@ -36,13 +36,6 @@
       "when": 1791482308852,
       "tag": "0004_secure_user_scoped_gmail_credentials",
       "breakpoints": true
-    },
-    {
-      "idx": 5,
-      "version": "7",
-      "when": 1793185011342,
-      "tag": "0005_add_chat_conversations",
-      "breakpoints": true
     }
   ]
 }

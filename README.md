@@ -1,52 +1,178 @@
-# Nexa – AI Student Assistant
+Nexa — AI-Powered Student Assistant
 
-Nexa is an AI-powered student assistant designed to help students manage their academic activities, organize their daily routines, explore learning opportunities, manage projects, and discover internships—all in one place.
+Nexa is a personal AI-powered student assistant designed to help students organize their daily routines, learning, projects, internships, and personalized information in one place.
 
-The platform brings together productivity tools and AI-powered assistance to help students stay organized, learn more effectively, and prepare for their careers.
+The goal of Nexa is to reduce the effort required to manage different aspects of student life by providing a simple interface combined with AI-powered assistance.
 
-## Features
+✨ Features
+🤖 AI Chat
 
-###  AI Chat Assistant
-Interact with an AI assistant to ask questions, clarify concepts, explore ideas, and receive guidance on academic and personal learning tasks.
+Interact with Nexa using natural language to manage and access student information.
 
-###  Daily Routine Management
-Plan and organize daily activities, establish routines, and manage time more effectively.
+Add, update, and delete information through chat
+Get assistance with student-related tasks
+Interact with stored application data using natural language
+📅 Daily Routine
 
-###  Learning and Courses
-Keep track of learning activities, organize courses, and monitor progress toward learning goals.
+Manage daily activities and routines in one place.
 
-###  Project Management
-Maintain a personal collection of projects with their names, descriptions, and relevant links. Keep project resources organized and easy to access.
+Create daily tasks and routines
+Organize activities by time
+View upcoming activities
+Track planned tasks
+📚 Learning & Courses
 
-###  Internship Discovery
-Explore internship opportunities relevant to your career interests and software development journey.
+Keep track of learning progress and courses.
 
-###  Trending AI Topics
-Discover trending artificial intelligence topics and technology news to stay informed about developments in the AI industry.
+Add courses
+Track course status
+Organize learning resources
+Manage completed and ongoing learning
+💻 Projects
 
-###  Personal Settings
-Manage your personal preferences and account-related settings for a more personalized experience.
+Manage personal and academic projects.
 
-## Technology Stack
+Store project names and details
+Save project URLs
+Track project progress
+Keep project information organized
+💼 Internships
 
-- **Frontend:** React, TypeScript, Tailwind CSS
-- **Backend and Database:** Supabase
-- **AI Integration:** AI-powered assistance through the configured AI service
-- **News Integration:** GNews API
-- **Authentication and Integrations:** Supabase and Google OAuth, where configured
-- **Development:** Lovable, GitHub
-- **Deployment:** Vercel
+Organize internship opportunities in one place.
 
-## Purpose
+Store internship information
+Track application details
+Manage internship status
+Keep relevant links and information accessible
+📰 Trending AI Topics
 
-Nexa aims to make student life more organized by bringing academic planning, learning resources, project tracking, internship discovery, and AI assistance into a single web application.
+Stay updated with current AI and technology news.
 
-Instead of switching between multiple tools, students can use Nexa as a central workspace for their learning, productivity, and career preparation.
+Fetch recent AI-related news
+Display article information and sources
+Access original articles
+Keep the section updated with current information
+⚙️ User Settings
 
-## Live Application
+Manage personal profile information and application preferences.
 
-Visit Nexa: https://nexa-ai-personal.vercel.app/
+🛠️ Tech Stack
+Technology	Purpose
+React	Frontend application
+TypeScript	Type-safe development
+Tailwind CSS	UI styling
+Supabase	Database and backend services
+Lovable	AI-assisted application development
+Vercel	Deployment
+GNews API	Latest AI and technology news
+🏗️ Application Structure
+Nexa
+├── Dashboard
+├── AI Chat
+├── Daily Routine
+├── Learning / Courses
+├── Projects
+├── Internships
+├── Trending Topics
+└── Settings
 
-## Project Status
+The Dashboard acts as the central place where users can quickly access their important information without navigating through every section.
 
-Nexa is a student-focused web application that brings together AI assistance, productivity, learning, project organization, and career exploration. The availability of individual features depends on their current implementation and configuration.
+🔐 Authentication & Data
+
+Nexa uses Supabase for application data and authentication.
+
+User-specific information is stored separately so that each user can manage their own:
+
+Routines
+Courses
+Projects
+Internship information
+Profile details
+
+API credentials are handled through environment variables rather than being hardcoded into the application.
+
+🔌 APIs & Integrations
+GNews API
+
+Nexa uses the GNews API to retrieve current news related to topics such as:
+
+Artificial Intelligence
+Generative AI
+Machine Learning
+Large Language Models
+AI Agents
+AI Tools
+New AI Models
+
+The API key should be stored securely as an environment variable.
+
+GNEWS_API_KEY=your_api_key_here
+
+Never commit API keys or other secrets to GitHub.
+
+🚀 Getting Started
+1. Clone the repository
+git clone <your-repository-url>
+cd nexa
+2. Install dependencies
+npm install
+3. Configure environment variables
+
+Create a .env file and add the required credentials.
+
+GNEWS_API_KEY=your_api_key_here
+
+Add any required Supabase environment variables used by the project.
+
+4. Start the development server
+npm run dev
+
+The application will be available at the local development URL shown in your terminal.
+
+📁 Environment Variables
+
+Do not commit .env files containing secrets.
+
+Example:
+
+GNEWS_API_KEY=
+SUPABASE_URL=
+SUPABASE_ANON_KEY=
+
+Use the environment variable names required by the current project configuration.
+
+🎯 Project Goals
+
+Nexa is designed around a simple idea:
+
+One intelligent workspace for managing student life.
+
+Instead of using separate applications for routines, courses, projects, internships, and learning resources, Nexa brings these activities together and adds an AI interface for easier interaction.
+
+🔮 Future Improvements
+
+Planned improvements include:
+
+More personalized AI assistance
+Smarter routine recommendations
+Improved internship discovery and organization
+Gmail-based internship email filtering
+Personalized learning recommendations
+AI-powered project assistance
+More integrations with student productivity tools
+Improved multi-user capabilities
+👩‍💻 Developer
+
+Akshaya Kumari
+
+B.E. Computer Science and Engineering
+Velammal College of Engineering and Technology
+
+Interested in Full-Stack Development, AI Applications, and Software Engineering.
+
+📄 License
+
+This project is currently developed as a personal/student project.
+
+License information can be added when the project is ready for public distribution.
