@@ -6,5 +6,6 @@ export {
   listChatMessages,
   sendChatMessage,
 } from "@/lib/chat.functions";
+export { generateConversationTitle } from "@/lib/chat-title";
 
 export const greetingContent = `Good to see you. I'm Nexa — ask me to plan your day, explain a concept, or think through a decision.`;

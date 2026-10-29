@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { generateConversationTitle } from "@/lib/chat-title";
 import { z } from "zod";
 export type ChatRole = "user" | "assistant";
 
@@ -110,6 +111,15 @@ export const sendChatMessage = createServerFn({ method: "POST" })
       .limit(HISTORY_LIMIT);
     if (historyError) throw new Error(historyError.message);
 
+    const { data: conversation, error: conversationError } = await context.supabase
+      .from("chat_conversations")
+      .select("title")
+      .eq("id", data.conversationId)
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (conversationError) throw new Error(conversationError.message);
+    if (!conversation) throw new Error("Conversation not found.");
+
     const history = (historyRows ?? [])
       .map((row) => toMessage(row as Row))
       .reverse()
@@ -121,6 +131,23 @@ export const sendChatMessage = createServerFn({ method: "POST" })
       .select("id, role, content, created_at")
       .single();
     if (userError) throw new Error(userError.message);
+
+    const conversationTitle = conversation.title?.trim() ?? "";
+    if (
+      !conversationTitle ||
+      ["new chat", "new conversation"].includes(conversationTitle.toLowerCase())
+    ) {
+      const firstMessage =
+        [...(historyRows ?? [])].reverse().find((row) => row.role === "user")?.content ??
+        data.content;
+      const title = generateConversationTitle(firstMessage);
+      const { error: titleError } = await context.supabase
+        .from("chat_conversations")
+        .update({ title })
+        .eq("id", data.conversationId)
+        .eq("user_id", context.userId);
+      if (titleError) throw new Error(titleError.message);
+    }
 
     const groq = createGroqProvider(apiKey);
 

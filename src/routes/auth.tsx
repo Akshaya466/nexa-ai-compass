@@ -61,6 +61,21 @@ function AuthPage() {
     }
   }
 
+  async function signInWithGoogle() {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo: `${window.location.origin}/files` },
+      });
+      if (error) throw error;
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : "Google sign-in failed.");
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="mx-auto max-w-md space-y-6">
       <PageHeader
@@ -68,8 +83,25 @@ function AuthPage() {
         title={mode === "signin" ? "Sign in to Nexa" : "Create your Nexa account"}
         description="Your files stay private to your account."
       />
-      <Panel title={mode === "signin" ? "Sign in" : "Sign up"} hint="Email and password">
+      <Panel title={mode === "signin" ? "Sign in" : "Sign up"} hint="Email, password or Google">
         <form onSubmit={submit} className="grid gap-4">
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full"
+            onClick={() => void signInWithGoogle()}
+            disabled={busy}
+          >
+            Continue with Google
+          </Button>
+          <div className="relative my-1">
+            <div className="absolute inset-0 flex items-center">
+              <span className="w-full border-t border-border" />
+            </div>
+            <div className="relative flex justify-center">
+              <span className="bg-card px-2 text-xs text-muted-foreground">or use email</span>
+            </div>
+          </div>
           <div className="grid gap-2">
             <Label htmlFor="email">Email</Label>
             <Input

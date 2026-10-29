@@ -2,22 +2,24 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowUp, Bot, Loader2, Plus, Square, User } from "lucide-react";
+import { ArrowUp, Bot, Loader2, Menu, Plus, Square, User } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { Panel } from "@/components/nexa/primitives";
 import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { getSuggestedPrompts } from "@/services/nexa";
 import {
-  greetingContent,
   createChatConversation,
+  generateConversationTitle,
+  greetingContent,
   listChatConversations,
   listChatMessages,
   sendChatMessage,
+  type ChatConversation,
   type ChatMessage,
 } from "@/services/chat";
 import { cn } from "@/lib/utils";
-
 
 export const Route = createFileRoute("/chat")({
   head: () => ({
@@ -104,16 +106,73 @@ const GREETING: ChatMessage = {
   createdAt: 0,
 };
 
+function ConversationList({
+  conversations,
+  activeConversationId,
+  creating,
+  onNewChat,
+  onSelect,
+}: {
+  conversations: ChatConversation[];
+  activeConversationId: string | null;
+  creating: boolean;
+  onNewChat: () => void;
+  onSelect: (conversationId: string) => void;
+}) {
+  return (
+    <div className="flex min-h-0 flex-1 flex-col p-3">
+      <Button
+        type="button"
+        onClick={onNewChat}
+        disabled={creating}
+        className="mb-5 w-full justify-start rounded-xl bg-primary/15 text-primary shadow-none hover:bg-primary/25"
+      >
+        {creating ? <Loader2 className="animate-spin" /> : <Plus />}
+        New Chat
+      </Button>
+
+      <p className="mb-2 px-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        Recent
+      </p>
+      <div className="scrollbar-slim min-h-0 flex-1 space-y-1 overflow-y-auto">
+        {conversations.map((conversation) => (
+          <button
+            key={conversation.id}
+            type="button"
+            title={conversation.title || "New conversation"}
+            aria-current={activeConversationId === conversation.id ? "page" : undefined}
+            onClick={() => onSelect(conversation.id)}
+            className={cn(
+              "w-full truncate rounded-lg px-3 py-2.5 text-left text-sm transition-colors",
+              activeConversationId === conversation.id
+                ? "bg-primary/15 font-medium text-primary"
+                : "text-muted-foreground hover:bg-sidebar-accent hover:text-foreground",
+            )}
+          >
+            {conversation.title || "New conversation"}
+          </button>
+        ))}
+        {conversations.length === 0 && (
+          <p className="px-3 py-2 text-sm text-muted-foreground">
+            Your conversations will appear here.
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function ChatPage() {
   const [input, setInput] = useState("");
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [optimistic, setOptimistic] = useState<{
     conversationId: string;
     message: ChatMessage;
   } | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
-  const initialConversationRequested = useRef(false);
+  const initialConversationRequested = useRef<string | null>(null);
   const queryClient = useQueryClient();
 
   const loadConversations = useServerFn(listChatConversations);
@@ -153,6 +212,13 @@ function ChatPage() {
   const createConversationMutation = useMutation({
     mutationFn: () => createConversation(),
     onSuccess: async (conversation) => {
+      queryClient.setQueryData<ChatConversation[]>(
+        ["chat-conversations", sessionQuery.data],
+        (current) => [
+          conversation,
+          ...(current ?? []).filter((item) => item.id !== conversation.id),
+        ],
+      );
       setActiveConversationId(conversation.id);
       setOptimistic(null);
       setSendError(null);
@@ -176,11 +242,11 @@ function ChatPage() {
     }
 
     if (
-      !initialConversationRequested.current &&
+      initialConversationRequested.current !== sessionQuery.data &&
       !createConversationMutation.isPending &&
       !createConversationMutation.isSuccess
     ) {
-      initialConversationRequested.current = true;
+      initialConversationRequested.current = sessionQuery.data ?? null;
       createConversationMutation.mutate();
     }
   }, [
@@ -188,6 +254,7 @@ function ChatPage() {
     conversationsQuery.data,
     conversationsQuery.isSuccess,
     createConversationMutation,
+    sessionQuery.data,
     signedIn,
   ]);
 
@@ -205,14 +272,22 @@ function ChatPage() {
       await queryClient.invalidateQueries({
         queryKey: ["chat-messages", sessionQuery.data, variables.conversationId],
       });
+      await queryClient.invalidateQueries({
+        queryKey: ["chat-conversations", sessionQuery.data],
+      });
       // Nexa can change projects/courses/routine, so refresh the pages that read them.
       for (const key of [["projects"], ["courses"], ["routine_tasks"], ["profile"]]) {
         void queryClient.invalidateQueries({ queryKey: key });
       }
     },
     onError: (error: Error, variables) => {
+      void queryClient.invalidateQueries({
+        queryKey: ["chat-conversations", sessionQuery.data],
+      });
+      setOptimistic((current) =>
+        current?.conversationId === variables.conversationId ? null : current,
+      );
       if (variables.conversationId !== activeConversationId) return;
-      setOptimistic(null);
       setSendError(error.message || "The AI request failed. Please try again.");
     },
   });
@@ -240,6 +315,23 @@ function ChatPage() {
       conversationId: activeConversationId,
       message: { id: `u-${Date.now()}`, role: "user", content: text, createdAt: Date.now() },
     });
+    const conversationKey = ["chat-conversations", sessionQuery.data];
+    const conversation = queryClient
+      .getQueryData<ChatConversation[]>(conversationKey)
+      ?.find((item) => item.id === activeConversationId);
+    if (
+      historyQuery.isSuccess &&
+      (!conversation?.title.trim() ||
+        ["new chat", "new conversation"].includes(conversation.title.trim().toLowerCase()))
+    ) {
+      const firstMessage = historyQuery.data.find((message) => message.role === "user");
+      const title = generateConversationTitle(firstMessage?.content ?? text);
+      queryClient.setQueryData<ChatConversation[]>(conversationKey, (current) =>
+        current?.map((item) =>
+          item.id === activeConversationId ? { ...item, title } : item,
+        ),
+      );
+    }
     sendMutation.mutate({ content: text, conversationId: activeConversationId });
   };
 
@@ -295,52 +387,68 @@ function ChatPage() {
     );
   }
 
-  return (
-    <div className="flex min-h-[calc(100svh-7rem)] flex-col gap-5">
-      <PageHeader
-        eyebrow="AI Chat"
-        title="Ask Nexa"
-        description="Your conversations are saved to your account."
-      />
+  const conversations = conversationsQuery.data ?? [];
+  const selectConversation = (conversationId: string) => {
+    setActiveConversationId(conversationId);
+    setOptimistic(null);
+    setSendError(null);
+    setMobileSidebarOpen(false);
+  };
+  const startNewChat = () => createConversationMutation.mutate();
 
-      <div className="flex items-center gap-2">
-        <label className="sr-only" htmlFor="chat-conversation">
-          Select conversation
-        </label>
-        <select
-          id="chat-conversation"
-          value={activeConversationId ?? ""}
-          disabled={!conversationsQuery.data?.length}
-          onChange={(event) => {
-            setActiveConversationId(event.target.value);
-            setOptimistic(null);
-            setSendError(null);
-          }}
-          className="min-h-10 min-w-0 flex-1 rounded-xl border border-border bg-background px-3 text-sm text-foreground"
-        >
-          <option value="" disabled>
-            Select a conversation
-          </option>
-          {(conversationsQuery.data ?? []).map((conversation) => (
-            <option key={conversation.id} value={conversation.id}>
-              {conversation.title || "New conversation"}
-            </option>
-          ))}
-        </select>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => createConversationMutation.mutate()}
-          disabled={createConversationMutation.isPending}
-        >
-          {createConversationMutation.isPending ? (
-            <Loader2 className="size-4 animate-spin" />
-          ) : (
-            <Plus className="size-4" />
-          )}
-          New chat
-        </Button>
-      </div>
+  return (
+    <div className="flex min-h-[calc(100svh-7rem)] gap-5">
+      <aside className="hidden h-[calc(100svh-9rem)] w-64 shrink-0 flex-col overflow-hidden rounded-2xl border border-sidebar-border bg-sidebar md:flex">
+        <div className="border-b border-sidebar-border px-4 py-4">
+          <p className="font-display text-sm font-semibold">Your Chats</p>
+        </div>
+        <ConversationList
+          conversations={conversations}
+          activeConversationId={activeConversationId}
+          creating={createConversationMutation.isPending}
+          onNewChat={startNewChat}
+          onSelect={selectConversation}
+        />
+      </aside>
+
+      <Sheet open={mobileSidebarOpen} onOpenChange={setMobileSidebarOpen}>
+        <SheetContent side="left" className="flex w-[min(20rem,85vw)] flex-col gap-0 border-sidebar-border bg-sidebar p-0">
+          <SheetTitle className="border-b border-sidebar-border px-4 py-4 pr-12 font-display text-sm font-semibold">
+            Your Chats
+          </SheetTitle>
+          <ConversationList
+            conversations={conversations}
+            activeConversationId={activeConversationId}
+            creating={createConversationMutation.isPending}
+            onNewChat={() => {
+              startNewChat();
+              setMobileSidebarOpen(false);
+            }}
+            onSelect={selectConversation}
+          />
+        </SheetContent>
+      </Sheet>
+
+      <main className="flex min-h-0 min-w-0 flex-1 flex-col gap-5">
+        <div className="flex items-start gap-3">
+          <Button
+            type="button"
+            size="icon"
+            variant="outline"
+            aria-label="Open conversations"
+            className="mt-1 shrink-0 md:hidden"
+            onClick={() => setMobileSidebarOpen(true)}
+          >
+            <Menu />
+          </Button>
+          <div className="min-w-0 flex-1">
+            <PageHeader
+              eyebrow="AI Chat"
+              title="Ask Nexa"
+              description="Your conversations are saved to your account."
+            />
+          </div>
+        </div>
 
       <div className="panel flex min-h-0 flex-1 flex-col overflow-hidden">
         <div className="scrollbar-slim flex-1 space-y-6 overflow-y-auto p-4 sm:p-6">
@@ -444,7 +552,7 @@ function ChatPage() {
             <Button
               type="submit"
               size="icon"
-              disabled={pending || !activeConversationId || !input.trim()}
+              disabled={pending || loading || !activeConversationId || !input.trim()}
               className="shrink-0"
             >
               {pending ? <Square className="size-4" /> : <ArrowUp className="size-4" />}
@@ -453,6 +561,7 @@ function ChatPage() {
           </form>
         </div>
       </div>
+      </main>
     </div>
   );
 }
