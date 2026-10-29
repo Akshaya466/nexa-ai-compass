@@ -132,43 +132,17 @@ export const sendChatMessage = createServerFn({ method: "POST" })
       .single();
     if (userError) throw new Error(userError.message);
 
-    let conversationTitle = conversation.title?.trim() ?? "";
-    if (
-      !conversationTitle ||
-      ["new chat", "new conversation"].includes(conversationTitle.toLowerCase())
-    ) {
-      const firstMessage =
-        [...(historyRows ?? [])].reverse().find((row) => row.role === "user")?.content ??
-        data.content;
-      const title = generateConversationTitle(firstMessage);
-      const { data: updatedConversation, error: titleError } = await context.supabase
+    let conversationTitle = (conversation.title ?? "").trim();
+    const isFirstUserMessage = !(historyRows ?? []).some((row) => row.role === "user");
+    if (isFirstUserMessage) {
+      const title = generateConversationTitle(data.content);
+      const { error: titleError } = await context.supabase
         .from("chat_conversations")
         .update({ title })
         .eq("id", data.conversationId)
-        .eq("user_id", context.userId)
-        .eq("title", conversation.title)
-        .select("title")
-        .maybeSingle();
+        .eq("user_id", context.userId);
       if (titleError) throw new Error(titleError.message);
-
-      if (updatedConversation) {
-        conversationTitle = updatedConversation.title;
-      } else {
-        const { data: currentConversation, error: currentTitleError } = await context.supabase
-          .from("chat_conversations")
-          .select("title")
-          .eq("id", data.conversationId)
-          .eq("user_id", context.userId)
-          .single();
-        if (currentTitleError) throw new Error(currentTitleError.message);
-        conversationTitle = currentConversation.title;
-        if (
-          !conversationTitle.trim() ||
-          ["new chat", "new conversation"].includes(conversationTitle.trim().toLowerCase())
-        ) {
-          throw new Error("Could not save the conversation title. Please try again.");
-        }
-      }
+      conversationTitle = title;
     }
 
     const groq = createGroqProvider(apiKey);
@@ -216,4 +190,29 @@ export const sendChatMessage = createServerFn({ method: "POST" })
       assistant: toMessage(assistantRow as Row),
       conversationTitle,
     };
+  });
+
+export const deleteChatConversation = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ conversationId: z.string().uuid() }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { error: messagesError } = await context.supabase
+      .from("chat_messages")
+      .delete()
+      .eq("user_id", context.userId)
+      .eq("conversation_id", data.conversationId);
+
+    if (messagesError) throw new Error(messagesError.message);
+
+    const { error: conversationError } = await context.supabase
+      .from("chat_conversations")
+      .delete()
+      .eq("id", data.conversationId)
+      .eq("user_id", context.userId);
+
+    if (conversationError) throw new Error(conversationError.message);
+
+    return { success: true };
   });

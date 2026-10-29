@@ -2,6 +2,7 @@
 export type { ChatConversation, ChatMessage, ChatRole } from "@/lib/chat.functions";
 export {
   createChatConversation,
+  deleteChatConversation,
   listChatConversations,
   listChatMessages,
   sendChatMessage,

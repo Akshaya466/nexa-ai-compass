@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { decryptConnectionKey, encryptConnectionKey } from "@/server/connectionKeyCrypto";
 import type { Database } from "@/integrations/supabase/types";
 
-export const GOOGLE_GMAIL_CALLBACK = "https://nexa-ai-compass.vercel.app/oauth/gmail/return";
+export const GOOGLE_GMAIL_CALLBACK = "https://nexa-ai-personal.vercel.app/oauth/gmail/return";
 export const GOOGLE_GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
 
 export type GoogleGmailCredentials = {
@@ -136,7 +136,8 @@ export function isValidGoogleOAuthState(state: string, userId: string, signingKe
 async function readTokenResponse(response: Response): Promise<Record<string, unknown>> {
   const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
   if (!response.ok) {
-    const providerCode = typeof body.error === "string" ? body.error : undefined;
+    const errorValue = body["error"];
+    const providerCode = typeof errorValue === "string" ? errorValue : undefined;
     console.error(`Google OAuth request failed [${response.status}]${providerCode ? `: ${providerCode}` : ""}`);
     throw new GoogleTokenError("Google authorization could not be completed.", providerCode);
   }
@@ -160,13 +161,15 @@ export async function exchangeGoogleCode(
     }),
   });
   const body = await readTokenResponse(response);
-  if (typeof body.access_token !== "string" || typeof body.expires_in !== "number") {
+  const accessToken = body["access_token"];
+  const expiresIn = body["expires_in"];
+  if (typeof accessToken !== "string" || typeof expiresIn !== "number") {
     throw new GoogleTokenError("Google returned an incomplete authorization response.");
   }
   return {
-    accessToken: body.access_token,
-    refreshToken: typeof body.refresh_token === "string" ? body.refresh_token : null,
-    expiresAt: Date.now() + body.expires_in * 1000,
+    accessToken,
+    refreshToken: typeof body["refresh_token"] === "string" ? body["refresh_token"] : null,
+    expiresAt: Date.now() + expiresIn * 1000,
   };
 }
 
@@ -185,14 +188,16 @@ export async function refreshGoogleAccessToken(
     }),
   });
   const body = await readTokenResponse(response);
-  if (typeof body.access_token !== "string" || typeof body.expires_in !== "number") {
+  const accessToken = body["access_token"];
+  const expiresIn = body["expires_in"];
+  if (typeof accessToken !== "string" || typeof expiresIn !== "number") {
     throw new GoogleTokenError("Google returned an incomplete token refresh response.");
   }
   return {
     ...credentials,
-    access_token: body.access_token,
-    refresh_token: typeof body.refresh_token === "string" ? body.refresh_token : credentials.refresh_token,
-    expires_at: Date.now() + body.expires_in * 1000,
+    access_token: accessToken,
+    refresh_token: typeof body["refresh_token"] === "string" ? body["refresh_token"] : credentials.refresh_token,
+    expires_at: Date.now() + expiresIn * 1000,
   };
 }
 

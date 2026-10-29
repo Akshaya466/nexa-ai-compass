@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowUp, Bot, Loader2, Menu, Plus, Square, User } from "lucide-react";
+import { ArrowUp, Bot, Loader2, Menu, Plus, Square, Trash2, User } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { Panel } from "@/components/nexa/primitives";
@@ -11,6 +11,7 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { getSuggestedPrompts } from "@/services/nexa";
 import {
   createChatConversation,
+  deleteChatConversation,
   generateConversationTitle,
   greetingContent,
   listChatConversations,
@@ -112,12 +113,14 @@ function ConversationList({
   creating,
   onNewChat,
   onSelect,
+  onDelete,
 }: {
   conversations: ChatConversation[];
   activeConversationId: string | null;
   creating: boolean;
   onNewChat: () => void;
   onSelect: (conversationId: string) => void;
+  onDelete: (conversationId: string) => void;
 }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col p-3">
@@ -136,21 +139,37 @@ function ConversationList({
       </p>
       <div className="scrollbar-slim min-h-0 flex-1 space-y-1 overflow-y-auto">
         {conversations.map((conversation) => (
-          <button
+          <div
             key={conversation.id}
-            type="button"
-            title={conversation.title || "New conversation"}
-            aria-current={activeConversationId === conversation.id ? "page" : undefined}
-            onClick={() => onSelect(conversation.id)}
-            className={cn(
-              "w-full truncate rounded-lg px-3 py-2.5 text-left text-sm transition-colors",
-              activeConversationId === conversation.id
-                ? "bg-primary/15 font-medium text-primary"
-                : "text-muted-foreground hover:bg-sidebar-accent hover:text-foreground",
-            )}
+            className="group flex items-center gap-1"
           >
-            {conversation.title || "New conversation"}
-          </button>
+            <button
+              type="button"
+              title={conversation.title || "New conversation"}
+              aria-current={activeConversationId === conversation.id ? "page" : undefined}
+              onClick={() => onSelect(conversation.id)}
+              className={cn(
+                "min-w-0 flex-1 truncate rounded-lg px-3 py-2.5 text-left text-sm transition-colors",
+                activeConversationId === conversation.id
+                  ? "bg-primary/15 font-medium text-primary"
+                  : "text-muted-foreground hover:bg-sidebar-accent hover:text-foreground",
+              )}
+            >
+              {conversation.title || "New conversation"}
+            </button>
+            <button
+              type="button"
+              aria-label="Delete conversation"
+              disabled={creating}
+              onClick={(event) => {
+                event.stopPropagation();
+                onDelete(conversation.id);
+              }}
+              className="shrink-0 rounded-md p-1.5 text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100 focus:opacity-100"
+            >
+              <Trash2 className="size-3.5" />
+            </button>
+          </div>
         ))}
         {conversations.length === 0 && (
           <p className="px-3 py-2 text-sm text-muted-foreground">
@@ -177,6 +196,7 @@ function ChatPage() {
 
   const loadConversations = useServerFn(listChatConversations);
   const createConversation = useServerFn(createChatConversation);
+  const deleteConversation = useServerFn(deleteChatConversation);
   const loadMessages = useServerFn(listChatMessages);
   const send = useServerFn(sendChatMessage);
 
@@ -227,6 +247,40 @@ function ChatPage() {
       });
     },
   });
+  const deleteConversationMutation = useMutation({
+    mutationFn: (conversationId: string) =>
+      deleteConversation({ data: { conversationId } }),
+    onSuccess: (_result, conversationId) => {
+      queryClient.setQueryData<ChatConversation[]>(
+        ["chat-conversations", sessionQuery.data],
+        (current) => (current ?? []).filter((item) => item.id !== conversationId),
+      );
+
+      if (activeConversationId === conversationId) {
+        const remaining =
+          queryClient.getQueryData<ChatConversation[]>([
+            "chat-conversations",
+            sessionQuery.data,
+          ]) ?? [];
+        if (remaining.length > 0) {
+          setActiveConversationId(remaining[0]!.id);
+        } else {
+          createConversationMutation.mutate();
+        }
+      }
+
+      setOptimistic(null);
+      setSendError(null);
+      void queryClient.invalidateQueries({
+        queryKey: ["chat-conversations", sessionQuery.data],
+      });
+    },
+    onError: (error: Error) => {
+      setSendError(error.message || "Could not delete the conversation.");
+    },
+  });
+
+
 
   useEffect(() => {
     if (!signedIn || !conversationsQuery.isSuccess) return;
@@ -330,11 +384,9 @@ function ChatPage() {
       ?.find((item) => item.id === activeConversationId);
     if (
       historyQuery.isSuccess &&
-      (!conversation?.title.trim() ||
-        ["new chat", "new conversation"].includes(conversation.title.trim().toLowerCase()))
+      !(historyQuery.data ?? []).some((message) => message.role === "user")
     ) {
-      const firstMessage = historyQuery.data.find((message) => message.role === "user");
-      const title = generateConversationTitle(firstMessage?.content ?? text);
+      const title = generateConversationTitle(text);
       queryClient.setQueryData<ChatConversation[]>(conversationKey, (current) =>
         current?.map((item) =>
           item.id === activeConversationId ? { ...item, title } : item,
@@ -417,6 +469,7 @@ function ChatPage() {
           creating={createConversationMutation.isPending}
           onNewChat={startNewChat}
           onSelect={selectConversation}
+          onDelete={(conversationId) => deleteConversationMutation.mutate(conversationId)}
         />
       </aside>
 
@@ -434,6 +487,7 @@ function ChatPage() {
               setMobileSidebarOpen(false);
             }}
             onSelect={selectConversation}
+            onDelete={(conversationId) => deleteConversationMutation.mutate(conversationId)}
           />
         </SheetContent>
       </Sheet>
