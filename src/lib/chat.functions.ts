@@ -52,7 +52,10 @@ export const listChatMessages = createServerFn({ method: "GET" })
 export const sendChatMessage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) =>
-    z.object({ content: z.string().trim().min(1).max(4000) }).parse(input),
+    z.object({
+      content: z.string().trim().min(1).max(4000),
+      conversationId: z.string().uuid(),
+    }).parse(input),
   )
   .handler(async ({ data, context }) => {
     const apiKey = process.env["GROQ_API_KEY"];
@@ -78,7 +81,7 @@ export const sendChatMessage = createServerFn({ method: "POST" })
 
     const { data: userRow, error: userError } = await context.supabase
       .from("chat_messages")
-      .insert({ user_id: context.userId, role: "user", content: data.content })
+      .insert({ user_id: context.userId, conversation_id: data.conversationId, role: "user", content: data.content })
       .select("id, role, content, created_at")
       .single();
     if (userError) throw new Error(userError.message);
@@ -113,7 +116,12 @@ export const sendChatMessage = createServerFn({ method: "POST" })
 
     const { data: assistantRow, error: assistantError } = await context.supabase
       .from("chat_messages")
-      .insert({ user_id: context.userId, role: "assistant", content: text })
+      .insert({
+  user_id: context.userId,
+  conversation_id: data.conversationId,
+  role: "assistant",
+  content: text,
+})
       .select("id, role, content, created_at")
       .single();
     if (assistantError) throw new Error(assistantError.message);
