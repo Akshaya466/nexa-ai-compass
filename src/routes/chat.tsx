@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowUp, Bot, Loader2, Square, User } from "lucide-react";
+import { ArrowUp, Bot, Loader2, Plus, Square, User } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { Panel } from "@/components/nexa/primitives";
@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/button";
 import { getSuggestedPrompts } from "@/services/nexa";
 import {
   greetingContent,
+  createChatConversation,
+  listChatConversations,
   listChatMessages,
   sendChatMessage,
   type ChatMessage,
@@ -104,11 +106,18 @@ const GREETING: ChatMessage = {
 
 function ChatPage() {
   const [input, setInput] = useState("");
-  const [optimistic, setOptimistic] = useState<ChatMessage | null>(null);
+  const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
+  const [optimistic, setOptimistic] = useState<{
+    conversationId: string;
+    message: ChatMessage;
+  } | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  const initialConversationRequested = useRef(false);
   const queryClient = useQueryClient();
 
+  const loadConversations = useServerFn(listChatConversations);
+  const createConversation = useServerFn(createChatConversation);
   const loadMessages = useServerFn(listChatMessages);
   const send = useServerFn(sendChatMessage);
 
@@ -126,27 +135,83 @@ function ChatPage() {
 
   const signedIn = Boolean(sessionQuery.data);
 
-  const historyQuery = useQuery({
-    queryKey: ["chat-messages"],
-    queryFn: () => loadMessages(),
+  const conversationsQuery = useQuery({
+    queryKey: ["chat-conversations", sessionQuery.data],
+    queryFn: () => loadConversations(),
     enabled: signedIn,
   });
 
+  const historyQuery = useQuery({
+    queryKey: ["chat-messages", sessionQuery.data, activeConversationId],
+    queryFn: () =>
+      activeConversationId
+        ? loadMessages({ data: { conversationId: activeConversationId } })
+        : Promise.resolve([]),
+    enabled: signedIn && Boolean(activeConversationId),
+  });
+
+  const createConversationMutation = useMutation({
+    mutationFn: () => createConversation(),
+    onSuccess: async (conversation) => {
+      setActiveConversationId(conversation.id);
+      setOptimistic(null);
+      setSendError(null);
+      await queryClient.invalidateQueries({
+        queryKey: ["chat-conversations", sessionQuery.data],
+      });
+    },
+  });
+
+  useEffect(() => {
+    if (!signedIn || !conversationsQuery.isSuccess) return;
+
+    const conversations = conversationsQuery.data;
+    if (activeConversationId && conversations.some((item) => item.id === activeConversationId)) {
+      return;
+    }
+
+    if (conversations.length > 0) {
+      setActiveConversationId(conversations[0]!.id);
+      return;
+    }
+
+    if (
+      !initialConversationRequested.current &&
+      !createConversationMutation.isPending &&
+      !createConversationMutation.isSuccess
+    ) {
+      initialConversationRequested.current = true;
+      createConversationMutation.mutate();
+    }
+  }, [
+    activeConversationId,
+    conversationsQuery.data,
+    conversationsQuery.isSuccess,
+    createConversationMutation,
+    signedIn,
+  ]);
+
   const authError =
     (sessionQuery.isSuccess && !signedIn) ||
-    /unauthorized/i.test((historyQuery.error as Error | null)?.message ?? "");
+    /unauthorized/i.test(
+      `${(conversationsQuery.error as Error | null)?.message ?? ""} ${(historyQuery.error as Error | null)?.message ?? ""} ${(createConversationMutation.error as Error | null)?.message ?? ""}`,
+    );
 
   const sendMutation = useMutation({
-    mutationFn: (content: string) => send({ data: { content } }),
-    onSuccess: async () => {
+    mutationFn: ({ content, conversationId }: { content: string; conversationId: string }) =>
+      send({ data: { content, conversationId } }),
+    onSuccess: async (_result, variables) => {
       setOptimistic(null);
-      await queryClient.invalidateQueries({ queryKey: ["chat-messages"] });
+      await queryClient.invalidateQueries({
+        queryKey: ["chat-messages", sessionQuery.data, variables.conversationId],
+      });
       // Nexa can change projects/courses/routine, so refresh the pages that read them.
       for (const key of [["projects"], ["courses"], ["routine_tasks"], ["profile"]]) {
         void queryClient.invalidateQueries({ queryKey: key });
       }
     },
-    onError: (error: Error) => {
+    onError: (error: Error, variables) => {
+      if (variables.conversationId !== activeConversationId) return;
       setOptimistic(null);
       setSendError(error.message || "The AI request failed. Please try again.");
     },
@@ -155,8 +220,10 @@ function ChatPage() {
   const messages = useMemo(() => {
     const stored = historyQuery.data ?? [];
     const base = stored.length > 0 ? stored : [GREETING];
-    return optimistic ? [...base, optimistic] : base;
-  }, [historyQuery.data, optimistic]);
+    return optimistic?.conversationId === activeConversationId
+      ? [...base, optimistic.message]
+      : base;
+  }, [activeConversationId, historyQuery.data, optimistic]);
 
   const pending = sendMutation.isPending;
 
@@ -166,16 +233,33 @@ function ChatPage() {
 
   const submit = (raw: string) => {
     const text = raw.trim();
-    if (!text || pending) return;
+    if (!text || pending || !activeConversationId) return;
     setInput("");
     setSendError(null);
-    setOptimistic({ id: `u-${Date.now()}`, role: "user", content: text, createdAt: Date.now() });
-    sendMutation.mutate(text);
+    setOptimistic({
+      conversationId: activeConversationId,
+      message: { id: `u-${Date.now()}`, role: "user", content: text, createdAt: Date.now() },
+    });
+    sendMutation.mutate({ content: text, conversationId: activeConversationId });
   };
 
-  const loading = sessionQuery.isLoading || (signedIn && historyQuery.isLoading);
+  const loading =
+    sessionQuery.isLoading ||
+    (signedIn &&
+      (conversationsQuery.isLoading ||
+        createConversationMutation.isPending ||
+        (Boolean(activeConversationId) && historyQuery.isLoading)));
 
-  if (authError || historyQuery.isError) {
+  if (
+    authError ||
+    conversationsQuery.isError ||
+    historyQuery.isError ||
+    createConversationMutation.isError
+  ) {
+    const loadError =
+      conversationsQuery.error ??
+      historyQuery.error ??
+      createConversationMutation.error;
     return (
       <div className="flex flex-col gap-5">
         <PageHeader eyebrow="AI Chat" title="Ask Nexa" description="Your personal student assistant." />
@@ -186,15 +270,24 @@ function ChatPage() {
           <p className="text-sm text-muted-foreground">
             {authError
               ? "Your chats are saved to your account, so sign in to continue."
-              : ((historyQuery.error as Error | null)?.message ?? "Please try again.")}
+              : (loadError as Error | null)?.message ?? "Please try again."}
           </p>
           <div className="mt-4 flex gap-2">
             {authError ? (
               <Button asChild>
                 <Link to="/auth">Sign in</Link>
               </Button>
+            ) : createConversationMutation.isError ? (
+              <Button onClick={() => createConversationMutation.mutate()}>Try again</Button>
             ) : (
-              <Button onClick={() => historyQuery.refetch()}>Try again</Button>
+              <Button
+                onClick={() => {
+                  void conversationsQuery.refetch();
+                  if (activeConversationId) void historyQuery.refetch();
+                }}
+              >
+                Try again
+              </Button>
             )}
           </div>
         </Panel>
@@ -207,9 +300,47 @@ function ChatPage() {
       <PageHeader
         eyebrow="AI Chat"
         title="Ask Nexa"
-        description="Your conversation is saved to your account and continues where you left off."
-
+        description="Your conversations are saved to your account."
       />
+
+      <div className="flex items-center gap-2">
+        <label className="sr-only" htmlFor="chat-conversation">
+          Select conversation
+        </label>
+        <select
+          id="chat-conversation"
+          value={activeConversationId ?? ""}
+          disabled={!conversationsQuery.data?.length}
+          onChange={(event) => {
+            setActiveConversationId(event.target.value);
+            setOptimistic(null);
+            setSendError(null);
+          }}
+          className="min-h-10 min-w-0 flex-1 rounded-xl border border-border bg-background px-3 text-sm text-foreground"
+        >
+          <option value="" disabled>
+            Select a conversation
+          </option>
+          {(conversationsQuery.data ?? []).map((conversation) => (
+            <option key={conversation.id} value={conversation.id}>
+              {conversation.title || "New conversation"}
+            </option>
+          ))}
+        </select>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => createConversationMutation.mutate()}
+          disabled={createConversationMutation.isPending}
+        >
+          {createConversationMutation.isPending ? (
+            <Loader2 className="size-4 animate-spin" />
+          ) : (
+            <Plus className="size-4" />
+          )}
+          New chat
+        </Button>
+      </div>
 
       <div className="panel flex min-h-0 flex-1 flex-col overflow-hidden">
         <div className="scrollbar-slim flex-1 space-y-6 overflow-y-auto p-4 sm:p-6">
@@ -310,7 +441,12 @@ function ChatPage() {
               placeholder="Ask about your routine, courses, projects or a concept…"
               className="scrollbar-slim max-h-40 min-h-10 flex-1 resize-none bg-transparent px-3 py-2 text-sm outline-none placeholder:text-muted-foreground"
             />
-            <Button type="submit" size="icon" disabled={pending || !input.trim()} className="shrink-0">
+            <Button
+              type="submit"
+              size="icon"
+              disabled={pending || !activeConversationId || !input.trim()}
+              className="shrink-0"
+            >
               {pending ? <Square className="size-4" /> : <ArrowUp className="size-4" />}
               <span className="sr-only">Send</span>
             </Button>

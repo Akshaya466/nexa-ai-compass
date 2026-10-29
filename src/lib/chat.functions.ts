@@ -10,6 +10,11 @@ export type ChatMessage = {
   createdAt: number;
 };
 
+export type ChatConversation = {
+  id: string;
+  title: string;
+};
+
 const SYSTEM_PROMPT = `You are Nexa, a personal AI assistant for an engineering student.
 Be concise, warm and practical. Use short markdown: **bold** headings, "- " bullets and numbered lists.
 
@@ -37,16 +42,46 @@ const toMessage = (row: Row): ChatMessage => ({
 
 export const listChatMessages = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const { data, error } = await context.supabase
+  .inputValidator((input: unknown) =>
+    z.object({ conversationId: z.string().uuid() }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { data: rows, error } = await context.supabase
       .from("chat_messages")
       .select("id, role, content, created_at")
       .eq("user_id", context.userId)
+      .eq("conversation_id", data.conversationId)
       .order("created_at", { ascending: true })
       .limit(200);
 
     if (error) throw new Error(error.message);
-    return (data ?? []).map((row) => toMessage(row as Row));
+    return (rows ?? []).map((row) => toMessage(row as Row));
+  });
+
+export const listChatConversations = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data, error } = await context.supabase
+      .from("chat_conversations")
+      .select("id, title")
+      .eq("user_id", context.userId)
+      .order("created_at", { ascending: false });
+
+    if (error) throw new Error(error.message);
+    return data ?? [];
+  });
+
+export const createChatConversation = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data, error } = await context.supabase
+      .from("chat_conversations")
+      .insert({ user_id: context.userId })
+      .select("id, title")
+      .single();
+
+    if (error) throw new Error(error.message);
+    return data;
   });
 
 export const sendChatMessage = createServerFn({ method: "POST" })
@@ -70,6 +105,7 @@ export const sendChatMessage = createServerFn({ method: "POST" })
       .from("chat_messages")
       .select("id, role, content, created_at")
       .eq("user_id", context.userId)
+      .eq("conversation_id", data.conversationId)
       .order("created_at", { ascending: false })
       .limit(HISTORY_LIMIT);
     if (historyError) throw new Error(historyError.message);

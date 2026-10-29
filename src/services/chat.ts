@@ -1,7 +1,10 @@
-// Real chat service. Calls server functions (Lovable AI + Supabase persistence).
-export type { ChatMessage, ChatRole } from "@/lib/chat.functions";
-export { listChatMessages, sendChatMessage } from "@/lib/chat.functions";
+// Real chat service. Calls server functions (Groq + Supabase persistence).
+export type { ChatConversation, ChatMessage, ChatRole } from "@/lib/chat.functions";
+export {
+  createChatConversation,
+  listChatConversations,
+  listChatMessages,
+  sendChatMessage,
+} from "@/lib/chat.functions";
 
-export const greetingContent = `Good to see you. I'm Nexa — ask me to plan your day, explain a concept, or think through a decision.
-
-Pick a prompt below or just type your question.`;
+export const greetingContent = `Good to see you. I'm Nexa — ask me to plan your day, explain a concept, or think through a decision.`;
