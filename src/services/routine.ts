@@ -43,16 +43,6 @@ export const todayISO = () => {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 };
 
-/** Daily sections and their exact start-time ranges. */
-export const ROUTINE_BUCKETS = [
-  { name: "Late Night", range: "12:00 AM–4:59 AM" },
-  { name: "Morning", range: "5:00 AM–11:59 AM" },
-  { name: "Afternoon", range: "12:00 PM–4:59 PM" },
-  { name: "Evening", range: "5:00 PM–11:59 PM" },
-] as const;
-
-export type RoutineBucket = (typeof ROUTINE_BUCKETS)[number]["name"];
-
 /** Formats a database time such as "13:30:00" as "1:30 PM". */
 export const shortTime = (t: string | null) => {
   if (!t) return "";
@@ -64,21 +54,6 @@ export const shortTime = (t: string | null) => {
 
 /** Keeps the stored 24-hour value intact for native time inputs. */
 export const timeInputValue = (t: string | null) => (t ? t.slice(0, 5) : "");
-
-export function bucketOf(task: RoutineTaskRow): RoutineBucket {
-  const startTime = task.start_time ?? "09:00";
-  const [hoursText, minutesText] = startTime.slice(0, 5).split(":");
-  const hours = Number(hoursText);
-  const minutes = Number(minutesText);
-  const timeOfDay = Number.isInteger(hours) && Number.isInteger(minutes)
-    ? hours * 60 + minutes
-    : 9 * 60;
-
-  if (timeOfDay < 5 * 60) return "Late Night";
-  if (timeOfDay < 12 * 60) return "Morning";
-  if (timeOfDay < 17 * 60) return "Afternoon";
-  return "Evening";
-}
 
 export const completionPercent = (tasks: RoutineTaskRow[]) =>
   tasks.length === 0 ? 0 : Math.round((tasks.filter((t) => t.completed).length / tasks.length) * 100);
@@ -102,8 +77,9 @@ export async function listTasks(date: string): Promise<RoutineTaskRow[]> {
     .select("*")
     .eq("user_id", userId)
     .eq("task_date", date)
-    .order("start_time", { ascending: true, nullsFirst: true })
-    .order("created_at", { ascending: true });
+    .order("start_time", { ascending: true, nullsFirst: false })
+    .order("created_at", { ascending: true })
+    .order("id", { ascending: true });
   if (error) throw new Error(error.message);
   return (data ?? []) as RoutineTaskRow[];
 }

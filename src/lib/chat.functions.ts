@@ -132,7 +132,7 @@ export const sendChatMessage = createServerFn({ method: "POST" })
       .single();
     if (userError) throw new Error(userError.message);
 
-    const conversationTitle = conversation.title?.trim() ?? "";
+    let conversationTitle = conversation.title?.trim() ?? "";
     if (
       !conversationTitle ||
       ["new chat", "new conversation"].includes(conversationTitle.toLowerCase())
@@ -141,12 +141,34 @@ export const sendChatMessage = createServerFn({ method: "POST" })
         [...(historyRows ?? [])].reverse().find((row) => row.role === "user")?.content ??
         data.content;
       const title = generateConversationTitle(firstMessage);
-      const { error: titleError } = await context.supabase
+      const { data: updatedConversation, error: titleError } = await context.supabase
         .from("chat_conversations")
         .update({ title })
         .eq("id", data.conversationId)
-        .eq("user_id", context.userId);
+        .eq("user_id", context.userId)
+        .eq("title", conversation.title)
+        .select("title")
+        .maybeSingle();
       if (titleError) throw new Error(titleError.message);
+
+      if (updatedConversation) {
+        conversationTitle = updatedConversation.title;
+      } else {
+        const { data: currentConversation, error: currentTitleError } = await context.supabase
+          .from("chat_conversations")
+          .select("title")
+          .eq("id", data.conversationId)
+          .eq("user_id", context.userId)
+          .single();
+        if (currentTitleError) throw new Error(currentTitleError.message);
+        conversationTitle = currentConversation.title;
+        if (
+          !conversationTitle.trim() ||
+          ["new chat", "new conversation"].includes(conversationTitle.trim().toLowerCase())
+        ) {
+          throw new Error("Could not save the conversation title. Please try again.");
+        }
+      }
     }
 
     const groq = createGroqProvider(apiKey);
@@ -192,5 +214,6 @@ export const sendChatMessage = createServerFn({ method: "POST" })
     return {
       user: toMessage(userRow as Row),
       assistant: toMessage(assistantRow as Row),
+      conversationTitle,
     };
   });

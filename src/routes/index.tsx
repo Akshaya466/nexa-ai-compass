@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { InternshipCard } from "@/components/nexa/cards";
 import { Panel, StatusBadge } from "@/components/nexa/primitives";
+import { RobotMascot } from "@/components/nexa/RobotMascot";
 import { PageHeader } from "@/components/layout/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { listCourses, type CourseRow } from "@/services/courses";
@@ -107,6 +108,16 @@ function Dashboard() {
         title={name ? `Welcome back, ${name}` : "Welcome back"}
         description="Here's what's important today."
       />
+
+      <section className="panel relative flex min-h-32 items-center justify-between overflow-hidden bg-[radial-gradient(ellipse_at_85%_50%,oklch(0.6_0.12_280_/_14%),transparent_48%)] px-4 py-3 sm:min-h-40 sm:px-6">
+        <div className="relative z-10 max-w-md">
+          <p className="font-display text-sm font-semibold sm:text-base">Your day, with a little help</p>
+          <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
+            One step at a time. Nexa is here when you need it.
+          </p>
+        </div>
+        <RobotMascot />
+      </section>
 
       <Panel title="Today's Focus" action={<Link to="/routine" className="text-xs font-medium text-primary">Open routine →</Link>}>
         {routineQuery.isLoading ? (

@@ -267,8 +267,17 @@ function ChatPage() {
   const sendMutation = useMutation({
     mutationFn: ({ content, conversationId }: { content: string; conversationId: string }) =>
       send({ data: { content, conversationId } }),
-    onSuccess: async (_result, variables) => {
+    onSuccess: async (result, variables) => {
       setOptimistic(null);
+      queryClient.setQueryData<ChatConversation[]>(
+        ["chat-conversations", sessionQuery.data],
+        (current) =>
+          current?.map((conversation) =>
+            conversation.id === variables.conversationId
+              ? { ...conversation, title: result.conversationTitle }
+              : conversation,
+          ),
+      );
       await queryClient.invalidateQueries({
         queryKey: ["chat-messages", sessionQuery.data, variables.conversationId],
       });

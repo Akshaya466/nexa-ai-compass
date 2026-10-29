@@ -8,6 +8,16 @@ import { Panel, Tag } from "@/components/nexa/primitives";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -31,8 +41,6 @@ import { cn } from "@/lib/utils";
 import {
   TASK_CATEGORIES,
   TASK_PRIORITIES,
-  ROUTINE_BUCKETS,
-  bucketOf,
   createTask,
   deleteTask,
   listTasks,
@@ -43,7 +51,6 @@ import {
   updateTask,
   type RoutineTaskInput,
   type RoutineTaskRow,
-  type RoutineBucket,
   type TaskPriority,
 } from "@/services/routine";
 
@@ -84,6 +91,7 @@ function RoutinePage() {
   const [date, setDate] = useState(todayISO);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<RoutineTaskRow | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<RoutineTaskRow | null>(null);
   const [form, setForm] = useState<RoutineTaskInput>(() => emptyForm(todayISO()));
 
   const tasksQuery = useQuery({
@@ -92,7 +100,16 @@ function RoutinePage() {
     retry: false,
   });
 
-  const tasks = tasksQuery.data ?? [];
+  const sortedTasks = useMemo(
+    () =>
+      [...(tasksQuery.data ?? [])].sort(
+        (a, b) =>
+          (a.start_time ?? "99:99").localeCompare(b.start_time ?? "99:99") ||
+          a.created_at.localeCompare(b.created_at) ||
+          a.id.localeCompare(b.id),
+      ),
+    [tasksQuery.data],
+  );
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: ["routine_tasks", date] });
 
@@ -130,14 +147,6 @@ function RoutinePage() {
     },
     onError: (e: Error) => toast.error(e.message),
   });
-
-  const groups = useMemo(
-    () =>
-      Object.fromEntries(
-        ROUTINE_BUCKETS.map(({ name }) => [name, tasks.filter((task) => bucketOf(task) === name)]),
-      ) as Record<RoutineBucket, RoutineTaskRow[]>,
-    [tasks],
-  );
 
   const openNew = () => {
     setEditing(null);
@@ -189,7 +198,7 @@ function RoutinePage() {
           Today
         </Button>
         <Button className="ml-auto" onClick={openNew}>
-          <Plus className="size-4" /> Add task
+          <Plus className="size-4" /> Add Task
         </Button>
       </div>
 
@@ -210,93 +219,85 @@ function RoutinePage() {
           </Button>
         </Panel>
       ) : tasksQuery.isLoading ? (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          {["a", "b", "c", "d"].map((k) => (
-            <Panel key={k} title="Loading">
-              <Skeleton className="h-24 w-full" />
-            </Panel>
+        <div className="space-y-3">
+          {[1, 2, 3].map((item) => (
+            <Skeleton key={item} className="h-20 w-full rounded-xl" />
           ))}
         </div>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          {ROUTINE_BUCKETS.map(({ name, range }) => {
-            const items = groups[name];
-            return (
-            <Panel key={name} title={name} hint={range}>
-              {items.length ? (
-                <ol className="relative space-y-1">
-                  {items.map((task) => (
-                    <li key={task.id} className="group flex items-start gap-1">
-                      <button
-                        type="button"
-                        onClick={() => toggleMutation.mutate(task)}
-                        className="grid w-full grid-cols-[auto_minmax(0,1fr)] items-start gap-3 rounded-xl border border-transparent px-2 py-3 text-left transition-colors hover:border-border hover:bg-secondary/40"
-                      >
-                        <span
-                          className={cn(
-                            "mt-0.5 grid size-5 shrink-0 place-items-center rounded-md border transition-colors",
-                            task.completed
-                              ? "border-primary bg-primary text-primary-foreground"
-                              : "border-border",
-                          )}
-                        >
-                          {task.completed && <Check className="size-3.5" />}
-                        </span>
-                        <span className="min-w-0">
-                          <span className="flex flex-wrap items-center gap-2">
-                            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                              <Clock className="size-3" />
-                              {shortTime(task.start_time) || "—"}
-                              {task.end_time ? `–${shortTime(task.end_time)}` : ""}
-                            </span>
-                            {task.category && <Tag>{task.category}</Tag>}
-                            <Tag>{task.priority}</Tag>
-                          </span>
-                          <span
-                            className={cn(
-                              "mt-1 block text-sm",
-                              task.completed
-                                ? "text-muted-foreground line-through"
-                                : "text-foreground",
-                            )}
-                          >
-                            {task.task_name}
-                          </span>
-                          {task.note && (
-                            <span className="mt-1 block text-xs text-muted-foreground">
-                              {task.note}
-                            </span>
-                          )}
-                        </span>
-                      </button>
-                      <div className="mt-3 flex shrink-0 gap-1">
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          aria-label={`Edit ${task.task_name}`}
-                          onClick={() => openEdit(task)}
-                        >
-                          <Pencil className="size-4" />
-                        </Button>
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          aria-label={`Delete ${task.task_name}`}
-                          onClick={() => deleteMutation.mutate(task.id)}
-                        >
-                          <Trash2 className="size-4" />
-                        </Button>
-                      </div>
-                    </li>
-                  ))}
-                </ol>
-              ) : (
-                <p className="text-sm text-muted-foreground">Nothing scheduled.</p>
-              )}
-            </Panel>
-            );
-          })}
-        </div>
+        <Panel title="Your schedule" hint={`${sortedTasks.length} task${sortedTasks.length === 1 ? "" : "s"}`}>
+          {sortedTasks.length > 0 ? (
+            <ol className="divide-y divide-border">
+              {sortedTasks.map((task) => (
+                <li
+                  key={task.id}
+                  className="flex items-center gap-3 py-3 first:pt-0 last:pb-0 sm:gap-4"
+                >
+                  <button
+                    type="button"
+                    aria-label={task.completed ? `Mark ${task.task_name} incomplete` : `Mark ${task.task_name} complete`}
+                    onClick={() => toggleMutation.mutate(task)}
+                    disabled={toggleMutation.isPending}
+                    className={cn(
+                      "grid size-5 shrink-0 place-items-center rounded-md border transition-colors",
+                      task.completed
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-border hover:border-primary",
+                    )}
+                  >
+                    {task.completed && <Check className="size-3.5" />}
+                  </button>
+                  <span className="flex w-24 shrink-0 items-center gap-1 text-xs font-medium text-muted-foreground sm:w-32 sm:text-sm">
+                    <Clock className="size-3.5 shrink-0" />
+                    {shortTime(task.start_time) || "Time not set"}
+                    {task.end_time ? `–${shortTime(task.end_time)}` : ""}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p
+                      className={cn(
+                        "truncate text-sm font-medium",
+                        task.completed && "text-muted-foreground line-through",
+                      )}
+                    >
+                      {task.task_name}
+                    </p>
+                    {(task.category || task.note) && (
+                      <p className="mt-1 truncate text-xs text-muted-foreground">
+                        {[task.category, task.note].filter(Boolean).join(" · ")}
+                      </p>
+                    )}
+                  </div>
+                  <Tag>{task.priority}</Tag>
+                  <div className="flex shrink-0">
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      aria-label={`Edit ${task.task_name}`}
+                      onClick={() => openEdit(task)}
+                    >
+                      <Pencil className="size-4" />
+                    </Button>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      aria-label={`Delete ${task.task_name}`}
+                      onClick={() => setDeleteTarget(task)}
+                    >
+                      <Trash2 className="size-4" />
+                    </Button>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <div className="py-8 text-center">
+              <p className="text-sm text-muted-foreground">No tasks planned for this day yet.</p>
+              <Button variant="outline" className="mt-4" onClick={openNew}>
+                <Plus className="size-4" /> Add your first task
+              </Button>
+            </div>
+          )}
+        </Panel>
       )}
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
@@ -304,7 +305,7 @@ function RoutinePage() {
           <DialogHeader>
             <DialogTitle>{editing ? "Edit task" : "New task"}</DialogTitle>
             <DialogDescription>
-              Tasks are grouped into four daily periods by their start time.
+              Add a task to your schedule. Tasks are ordered by their start time.
             </DialogDescription>
           </DialogHeader>
 
@@ -334,6 +335,7 @@ function RoutinePage() {
                 <Input
                   id="start_time"
                   type="time"
+                  required
                   value={form.start_time ?? ""}
                   onChange={(e) => setForm({ ...form, start_time: e.target.value })}
                 />
@@ -404,7 +406,7 @@ function RoutinePage() {
               Cancel
             </Button>
             <Button
-              disabled={!form.task_name.trim() || saveMutation.isPending}
+              disabled={!form.task_name.trim() || !form.start_time || saveMutation.isPending}
               onClick={() => saveMutation.mutate(form)}
             >
               {editing ? "Save changes" : "Add task"}
@@ -412,6 +414,35 @@ function RoutinePage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this task?</AlertDialogTitle>
+            <AlertDialogDescription>
+              “{deleteTarget?.task_name}” will be permanently removed from your routine.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteMutation.isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deleteMutation.isPending}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                if (deleteTarget) deleteMutation.mutate(deleteTarget.id);
+                setDeleteTarget(null);
+              }}
+            >
+              Delete task
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
