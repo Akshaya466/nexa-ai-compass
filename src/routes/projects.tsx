@@ -202,7 +202,6 @@ function ProjectsPage() {
       <PageHeader
         eyebrow="Projects"
         title="Your build board"
-        description="Each project carries one next step, so you always know what to open first."
       />
 
       <div className="panel flex flex-col gap-3 p-4 sm:flex-row sm:items-center">

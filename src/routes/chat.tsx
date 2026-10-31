@@ -415,7 +415,7 @@ function ChatPage() {
       createConversationMutation.error;
     return (
       <div className="flex flex-col gap-5">
-        <PageHeader eyebrow="AI Chat" title="Ask Nexa" description="Your personal student assistant." />
+        <PageHeader eyebrow="AI Chat" title="Ask Nexa" />
         <Panel
           title={authError ? "Sign in to chat" : "Can't load your conversation"}
           hint="Something needs your attention"
@@ -508,7 +508,6 @@ function ChatPage() {
             <PageHeader
               eyebrow="AI Chat"
               title="Ask Nexa"
-              description="Your conversations are saved to your account."
             />
           </div>
         </div>

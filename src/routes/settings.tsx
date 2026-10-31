@@ -56,7 +56,7 @@ function ToggleRow({
   defaultOn,
 }: {
   title: string;
-  description: string;
+  description?: string;
   defaultOn?: boolean;
 }) {
   const [on, setOn] = useState(Boolean(defaultOn));
@@ -64,7 +64,9 @@ function ToggleRow({
     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 border-b border-border py-4 last:border-0 last:pb-0">
       <div className="min-w-0">
         <p className="text-sm font-medium">{title}</p>
-        <p className="mt-1 text-xs text-muted-foreground">{description}</p>
+        {description && (
+          <p className="mt-1 text-xs text-muted-foreground">{description}</p>
+        )}
       </div>
       <Switch checked={on} onCheckedChange={setOn} aria-label={title} />
     </div>
@@ -249,7 +251,6 @@ function SettingsPage() {
       <PageHeader
         eyebrow="Settings"
         title="Preferences"
-        description="Local-only for now. Accounts, sync and AI keys plug into the same screens later."
       />
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -259,22 +260,18 @@ function SettingsPage() {
           <div>
             <ToggleRow
               title="Proactive recommendations"
-              description="Let Nexa surface focus and skill-gap cards on the dashboard."
               defaultOn
             />
             <ToggleRow
               title="Routine reminders"
-              description="Nudge me when a scheduled block starts."
               defaultOn
             />
             <ToggleRow
               title="Internship alerts"
-              description="Notify me about roles above an 80% skill match."
               defaultOn
             />
             <ToggleRow
               title="Concise replies"
-              description="Prefer short, list-first answers in AI Chat."
             />
           </div>
         </Panel>

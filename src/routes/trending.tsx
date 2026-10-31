@@ -75,7 +75,6 @@ function TrendingPage() {
       <PageHeader
         eyebrow="Trending"
         title="What's moving in tech"
-        description="Live headlines on the technology and AI topics you follow."
       />
 
 

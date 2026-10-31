@@ -178,7 +178,6 @@ function RoutinePage() {
       <PageHeader
         eyebrow="Daily Routine"
         title="Today's plan"
-        description="Check blocks off as you finish them. Nexa uses this timeline to shape its recommendations."
       />
 
       <div className="flex flex-wrap items-end gap-3">

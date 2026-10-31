@@ -52,7 +52,6 @@ function InternshipsPage() {
       <PageHeader
         eyebrow="Internships"
         title="Opportunity pipeline"
-        description="Nexa scores each posting against the skills your courses and projects already prove."
       />
 
       <Panel

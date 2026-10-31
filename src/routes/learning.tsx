@@ -215,7 +215,6 @@ function LearningPage() {
       <PageHeader
         eyebrow="Learning"
         title="Courses in flight"
-        description="Every track you're running, with progress that updates status automatically."
       />
 
       <div className="panel flex flex-col gap-3 p-4 sm:flex-row sm:items-center">

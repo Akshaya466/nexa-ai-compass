@@ -126,7 +126,7 @@ function FilesPage() {
   if (!ready) {
     return (
       <div className="space-y-6">
-        <PageHeader eyebrow="Files" title="Your document vault" description="Loading…" />
+        <PageHeader eyebrow="Files" title="Your document vault" />
       </div>
     );
   }
@@ -137,7 +137,6 @@ function FilesPage() {
         <PageHeader
           eyebrow="Files"
           title="Your document vault"
-          description="Project files and internship documents, private to your account."
         />
         <Panel title="Sign in to upload" hint="Files are stored privately per account">
           <p className="text-sm text-muted-foreground">
@@ -161,7 +160,6 @@ function FilesPage() {
       <PageHeader
         eyebrow="Files"
         title="Your document vault"
-        description="Upload project assets and internship documents. Only you can open them."
       />
 
       {status ? <p className="text-xs text-muted-foreground">{status}</p> : null}
