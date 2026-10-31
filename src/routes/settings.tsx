@@ -1,6 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 
 import { GmailConnectCard } from "@/components/nexa/gmail-connect-card";
@@ -12,6 +13,22 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Toaster } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogOverlay,
+  AlertDialogPortal,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { supabase } from "@/integrations/supabase/client";
+import { deleteAccount } from "@/lib/account.functions";
+import { Trash2 } from "lucide-react";
 import { getProfile, saveProfile } from "@/services/profile";
 
 export const Route = createFileRoute("/settings")({
@@ -140,6 +157,91 @@ function ProfilePanel() {
   );
 }
 
+function DeleteAccountPanel() {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [confirmation, setConfirmation] = useState("");
+
+  const deleteAccountFn = useServerFn(deleteAccount);
+  const deletion = useMutation({
+    mutationFn: async () => {
+      if (confirmation !== "DELETE MY ACCOUNT") {
+        throw new Error(
+          'Please type "DELETE MY ACCOUNT" to confirm irreversible deletion.',
+        );
+      }
+      return deleteAccountFn({ data: undefined });
+    },
+    onSuccess: async () => {
+      toast.success("Account deleted.");
+      await supabase.auth.signOut();
+      queryClient.clear();
+      navigate({ to: "/auth" });
+    },
+    onError: (error) => {
+      toast.error(
+        error instanceof Error ? error.message : "Could not delete your account.",
+      );
+    },
+  });
+
+  return (
+    <Panel title="Delete Account" hint="Permanently remove your Nexa account and all data">
+      <AlertDialog open={open} onOpenChange={setOpen}>
+        <AlertDialogTrigger asChild>
+          <Button variant="destructive" size="sm" disabled={deletion.isPending}>
+            {deletion.isPending ? "Deleting…" : <><Trash2 className="mr-2 size-4" />Delete my account</>}
+          </Button>
+        </AlertDialogTrigger>
+        <AlertDialogPortal>
+          <AlertDialogOverlay />
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete your account?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This action is irreversible. All your data — profile, chat
+                history, routines, courses, projects, internships, trends,
+                uploaded files, and Gmail connection — will be permanently
+                deleted from Nexa.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <div className="space-y-3">
+                <Label htmlFor="delete-confirmation">Type "DELETE MY ACCOUNT"</Label>
+                <Input
+                  id="delete-confirmation"
+                  value={confirmation}
+                  onChange={(e) => setConfirmation(e.target.value)}
+                  disabled={deletion.isPending}
+                />
+                <AlertDialogFooter>
+                  <AlertDialogCancel asChild>
+                    <Button variant="outline" disabled={deletion.isPending}>
+                      Cancel
+                    </Button>
+                  </AlertDialogCancel>
+                  <AlertDialogAction asChild>
+                    <Button
+                      variant="destructive"
+                      onClick={() => deletion.mutate()}
+                      disabled={
+                        deletion.isPending || confirmation !== "DELETE MY ACCOUNT"
+                      }
+                    >
+                      {deletion.isPending ? "Deleting…" : "Delete my account"}
+                    </Button>
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </div>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialogPortal>
+      </AlertDialog>
+    </Panel>
+  );
+}
+
 function SettingsPage() {
   return (
     <div className="space-y-6">
@@ -183,6 +285,8 @@ function SettingsPage() {
           <GmailConnectCard />
         </div>
       </Panel>
+
+      <DeleteAccountPanel />
 
     </div>
   );
