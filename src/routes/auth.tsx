@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { PageHeader } from "@/components/layout/page-header";
@@ -136,6 +136,16 @@ function AuthPage() {
           >
             {mode === "signin" ? "Need an account? Sign up" : "Already registered? Sign in"}
           </button>
+          <p className="mt-3 text-xs text-center text-muted-foreground">
+            By continuing, you agree to our{" "}
+            <Link
+              to="/privacy"
+              className="text-primary hover:underline"
+            >
+              Privacy Policy
+            </Link>
+            .
+          </p>
         </form>
       </Panel>
     </div>

@@ -15,6 +15,7 @@ import { Route as ChatRouteImport } from './routes/chat'
 import { Route as FilesRouteImport } from './routes/files'
 import { Route as InternshipsRouteImport } from './routes/internships'
 import { Route as LearningRouteImport } from './routes/learning'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ProjectsRouteImport } from './routes/projects'
 import { Route as RoutineRouteImport } from './routes/routine'
 import { Route as SettingsRouteImport } from './routes/settings'
@@ -51,6 +52,11 @@ const LearningRoute = LearningRouteImport.update({
   path: '/learning',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProjectsRoute = ProjectsRouteImport.update({
   id: '/projects',
   path: '/projects',
@@ -84,6 +90,7 @@ export interface FileRoutesByFullPath {
   '/files': typeof FilesRoute
   '/internships': typeof InternshipsRoute
   '/learning': typeof LearningRoute
+  '/privacy': typeof PrivacyRoute
   '/projects': typeof ProjectsRoute
   '/routine': typeof RoutineRoute
   '/settings': typeof SettingsRoute
@@ -97,6 +104,7 @@ export interface FileRoutesByTo {
   '/files': typeof FilesRoute
   '/internships': typeof InternshipsRoute
   '/learning': typeof LearningRoute
+  '/privacy': typeof PrivacyRoute
   '/projects': typeof ProjectsRoute
   '/routine': typeof RoutineRoute
   '/settings': typeof SettingsRoute
@@ -111,6 +119,7 @@ export interface FileRoutesById {
   '/files': typeof FilesRoute
   '/internships': typeof InternshipsRoute
   '/learning': typeof LearningRoute
+  '/privacy': typeof PrivacyRoute
   '/projects': typeof ProjectsRoute
   '/routine': typeof RoutineRoute
   '/settings': typeof SettingsRoute
@@ -126,6 +135,7 @@ export interface FileRouteTypes {
     | '/files'
     | '/internships'
     | '/learning'
+    | '/privacy'
     | '/projects'
     | '/routine'
     | '/settings'
@@ -139,6 +149,7 @@ export interface FileRouteTypes {
     | '/files'
     | '/internships'
     | '/learning'
+    | '/privacy'
     | '/projects'
     | '/routine'
     | '/settings'
@@ -152,6 +163,7 @@ export interface FileRouteTypes {
     | '/files'
     | '/internships'
     | '/learning'
+    | '/privacy'
     | '/projects'
     | '/routine'
     | '/settings'
@@ -166,6 +178,7 @@ export interface RootRouteChildren {
   FilesRoute: typeof FilesRoute
   InternshipsRoute: typeof InternshipsRoute
   LearningRoute: typeof LearningRoute
+  PrivacyRoute: typeof PrivacyRoute
   ProjectsRoute: typeof ProjectsRoute
   RoutineRoute: typeof RoutineRoute
   SettingsRoute: typeof SettingsRoute
@@ -217,6 +230,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LearningRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/projects': {
       id: '/projects'
       path: '/projects'
@@ -262,6 +282,7 @@ const rootRouteChildren: RootRouteChildren = {
   FilesRoute: FilesRoute,
   InternshipsRoute: InternshipsRoute,
   LearningRoute: LearningRoute,
+  PrivacyRoute: PrivacyRoute,
   ProjectsRoute: ProjectsRoute,
   RoutineRoute: RoutineRoute,
   SettingsRoute: SettingsRoute,

@@ -170,6 +170,18 @@ function RootComponent() {
               {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
               <Outlet />
             </main>
+            <footer className="border-t border-border bg-background/50 px-3 py-4 sm:px-6 sm:py-6">
+              <p className="text-xs text-center text-muted-foreground">
+                &copy; {new Date().getFullYear()} Nexa AI Assistant.{" "}
+                <Link
+                  to="/privacy"
+                  className="text-primary hover:underline ml-1"
+                >
+                  Privacy Policy
+                </Link>
+                .
+              </p>
+            </footer>
           </div>
         </div>
       </SidebarProvider>
