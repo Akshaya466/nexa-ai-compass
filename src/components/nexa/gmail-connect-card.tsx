@@ -13,7 +13,7 @@ import {
 } from "@/lib/gmail.functions";
 
 function waitForOAuthCompletion(popup: Window) {
-  return new Promise<string | null>((resolve, reject) => {
+  return new Promise<{ code: string; state: string } | null>((resolve, reject) => {
     let poll: number | undefined;
     const cleanup = () => {
       window.removeEventListener("message", onMessage);
@@ -24,13 +24,13 @@ function waitForOAuthCompletion(popup: Window) {
       if (
         event.origin !== window.location.origin ||
         event.source !== popup ||
-        event.data?.connectorId !== "google_mail" ||
-        (type !== "appUserConnectorOAuthComplete" && type !== "appUserConnectorOAuthFailed")
+        (type !== "googleGmailOAuthComplete" && type !== "googleGmailOAuthFailed")
       )
         return;
       cleanup();
-      if (type === "appUserConnectorOAuthComplete") {
-        resolve(typeof event.data?.code === "string" ? event.data.code : null);
+      if (type === "googleGmailOAuthComplete") {
+        const { code, state } = event.data ?? {};
+        resolve(typeof code === "string" && typeof state === "string" ? { code, state } : null);
         return;
       }
       popup.close();
@@ -71,13 +71,11 @@ export function GmailConnectCard() {
     }
     setBusy(true);
     try {
-      const { authorizationUrl } = await startGmailConnect({
-        data: { origin: window.location.origin },
-      });
+      const { authorizationUrl } = await startGmailConnect();
       const completion = waitForOAuthCompletion(popup);
       popup.location.href = authorizationUrl;
-      const code = await completion;
-      if (code) await completeGmailConnection({ data: { code } });
+      const result = await completion;
+      if (result) await completeGmailConnection({ data: result });
       await queryClient.invalidateQueries({ queryKey: ["gmail-connection"] });
       await queryClient.invalidateQueries({ queryKey: ["gmail-internship-messages"] });
       toast.success(reconnect ? "Gmail reconnected" : "Gmail connected");
